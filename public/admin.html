@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Campaign admin | Sbarro</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/admin.css"><script src="/admin.js" defer></script></head>
+<body><header class="site-header"><div class="header-inner"><a class="brand" href="/"><img src="/logo-red.png" alt="Sbarro"></a><span class="region">CAMPAIGN ADMIN</span></div></header>
+<main class="admin-main"><h1>Campaign dashboard</h1><p id="admin-error" class="error" role="alert"></p>
+<form id="login" class="admin-box"><h2>Sign in</h2><div class="field"><label for="password">Admin password</label><input id="password" type="password" autocomplete="current-password" required></div><button class="primary">Sign in</button></form>
+<div id="dashboard" hidden>
+<div class="admin-toolbar"><button id="refresh" class="text-button">Refresh dashboard</button><button id="logout" class="text-button">Sign out</button></div>
+<section class="admin-box"><h2>Overview</h2><p id="stats"></p><div id="offer-stats"></div></section>
+<section class="admin-box"><h2>Campaign settings</h2><form id="settings">
+<div class="field"><label for="start-date">Start date (IST)</label><input type="date" id="start-date" required></div>
+<div class="field"><label for="end-date">End date (IST)</label><input type="date" id="end-date" required></div>
+<div class="field"><label for="redeem-date">Redeem by</label><input type="date" id="redeem-date" required></div>
+<label><input type="checkbox" id="ended"> End campaign manually</label><button class="primary">Save settings</button></form></section>
+<section class="admin-box"><h2>Offers</h2><p>Update an offer or create one of the five campaign offers.</p><div id="offer-edit-list"></div>
+<form id="offer-form"><h3 id="offer-heading">New offer</h3>
+<div class="field"><label for="offer-name">Offer name</label><input id="offer-name" required maxlength="200"></div>
+<div class="field"><label for="description">Description</label><input id="description" required maxlength="200"></div>
+<div class="field"><label for="label">Wheel label</label><input id="label" required maxlength="20"></div>
+<div class="field"><label for="colour">Slice colour</label><input id="colour" type="color" value="#cd1a2d"></div>
+<div class="field"><label for="weight">Weight</label><input id="weight" type="number" min=".01" max="1000" step="any" value="1" required></div>
+<label><input type="checkbox" id="active" checked> Active</label><button class="primary">Save offer</button><button type="button" id="new-offer" class="text-button">New offer</button></form></section>
+<section class="admin-box"><h2>Import codes</h2><p>Upload a CSV with headers <strong>code,offer name</strong>. Preview before importing.</p>
+<div class="field"><label for="csv">CSV file</label><input id="csv" type="file" accept=".csv,text/csv"></div>
+<button id="preview" class="primary">Preview import</button><pre id="summary"></pre><button id="commit" class="primary" disabled>Import codes</button></section>
+<section class="admin-box"><h2>Participants</h2><div class="field"><label for="search">Search mobile</label><input id="search" type="search" inputmode="numeric"></div><button id="search-button" class="primary">Search</button><p><a id="export" href="/api/admin/participants?export=csv">Export CSV</a></p><div class="table-wrap"><table><thead><tr><th>Name</th><th>Mobile</th><th>Email</th><th>Source</th><th>Offer</th><th>Code</th><th>Message</th></tr></thead><tbody id="participants"></tbody></table></div></section>
+</div></main></body></html>

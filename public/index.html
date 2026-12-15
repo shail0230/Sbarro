@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Spin the Wheel | Sbarro India</title><link rel="stylesheet" href="/style.css"><script src="/entry.js" defer></script></head>
+<body>
+<header class="site-header"><div class="header-inner"><a class="brand" href="/" aria-label="Sbarro home"><img src="/logo-red.png" alt="Sbarro"></a><span class="header-divider"></span><span class="region">INDIA</span><span class="header-tag"><span class="dot"></span> Festive offers</span></div></header>
+<main class="entry-layout">
+<section class="hero" aria-labelledby="hero-title">
+  <div class="hero-grain"></div>
+  <div class="hero-copy"><div class="eyebrow light"><span class="mini-line"></span> SBARRO INDIA · FESTIVE SPECIAL</div>
+  <h1 id="hero-title">Spin the<br><em>Wheel</em></h1>
+  <p>A little spin. A delicious surprise.</p></div>
+  <div class="pizza-art" aria-hidden="true"><img src="/pizza.svg" alt=""><span class="spark spark-a">✦</span><span class="spark spark-b">✧</span></div>
+  <div class="hero-bottom"><span class="hero-rule"></span><span>YOUR NEXT OFFER AWAITS</span></div>
+</section>
+<section class="form-area" aria-live="off">
+  <div class="form-card">
+    <div id="entry-panel">
+      <div class="eyebrow red"><span class="step-number">01</span> ENTRY DETAILS</div>
+      <h2>Win an offer</h2><p class="intro">Enter your details to verify your number and spin the wheel.</p>
+      <form id="lead-form" novalidate>
+        <div class="field"><label for="name">Full name</label><input id="name" name="name" autocomplete="name" maxlength="100" placeholder="Enter your full name" aria-describedby="name-error" required><span class="error" id="name-error"></span></div>
+        <div class="field"><label for="mobile">Mobile number</label><div class="phone-wrap"><span aria-hidden="true">+91</span><input id="mobile" name="mobile" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="10-digit mobile number" aria-describedby="mobile-error" required></div><span class="error" id="mobile-error"></span></div>
+        <div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" maxlength="254" placeholder="Enter your email address" aria-describedby="email-error" required><span class="error" id="email-error"></span></div>
+        <div class="field"><label for="captcha" id="captcha-label">Security question</label><input id="captcha" inputmode="numeric" autocomplete="off" placeholder="Your answer" required></div>
+        <button class="primary" type="submit">Get OTP <span aria-hidden="true">→</span></button>
+      </form>
+    </div>
+    <div id="otp-panel" hidden>
+      <div class="eyebrow red"><span class="step-number">02</span> VERIFICATION</div><h2>Verify your number</h2>
+      <p class="intro" id="otp-intro"></p>
+      <form id="otp-form" novalidate><div class="field"><label for="otp">6-digit OTP</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Enter OTP" required></div>
+      <button class="primary" type="submit">Verify &amp; continue <span aria-hidden="true">→</span></button></form>
+      <div class="otp-actions"><button class="text-button" id="resend" type="button" disabled>Resend OTP (30s)</button><button class="text-button" id="edit" type="button">Edit number</button></div>
+    </div>
+    <div id="used-panel" hidden><div class="eyebrow red">YOUR COUPON</div><h2>Already used</h2><p class="intro" id="used-text"></p><div class="coupon"><strong id="used-code"></strong><button class="text-button" id="used-copy" type="button">Copy code</button></div></div>
+    <div id="status-panel" hidden><h2 id="status-title">Offer ended</h2><p class="intro" id="status-text"></p></div>
+    <p id="network-error" class="error notice" role="alert"></p>
+    <div class="terms"><span class="terms-icon" aria-hidden="true">ⓘ</span><p id="terms-text">Kindly redeem this offer by the redeem-by date shown with your coupon.</p></div>
+  </div>
+</section>
+</main>
+<footer class="site-footer"><span>© Sbarro India</span><span>One spin per mobile number</span></footer>
+</body></html>
