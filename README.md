@@ -78,7 +78,7 @@ The easiest supported Netlify setup uses Netlify for the web pages and a persist
    npm run netlify:build
    ```
 
-   Upload the generated `netlify-dist` folder. Set `BACKEND_URL` to your real backend before building; the script stops if it is missing or is an insecure public URL.
+   Upload the generated `netlify-dist` folder. If `BACKEND_URL` is omitted, the build still succeeds as a static preview, but OTP, spins, admin data, and all API features remain unavailable. Add the real backend URL in Netlify's environment variables and redeploy to activate the app. An invalid or insecure public URL still stops the build.
 
 Keep all OTP, admin, database and messaging secrets on the backend host. `BACKEND_URL` is a public build setting, not a secret. After deploying, verify registration, OTP verification, wheel spin, admin sign-in, code import and exports through the Netlify domain.
 
