@@ -3,12 +3,12 @@ const ns='http://www.w3.org/2000/svg';
 const preview=window.SBARRO_PREVIEW_MODE===true;
 let offers=[],spinning=false,pendingOffers=null;
 const previewOffers=[
-  {id:1,name:'Flat 10% OFF on your Next order',description:'Flat 10% OFF on your next order. Can be redeemed immediately or on your next order.',label:'10% OFF',code:'PREVIEW-10OFF',redeem_date:'3 Jan 2027'},
-  {id:2,name:'Flat 25% OFF on your Next order',description:'Flat 25% OFF on your next order.',label:'25% OFF',code:'PREVIEW-25OFF',redeem_date:'3 Jan 2027'},
-  {id:3,name:'Free Garlic Bread',description:'Free garlic bread. Can be redeemed immediately or on your next order.',label:'Garlic Bread',code:'PREVIEW-BREAD',redeem_date:'3 Jan 2027'},
-  {id:4,name:'Flat 50% OFF on your Next order',description:'Flat 50% OFF on your next order.',label:'50% OFF',code:'PREVIEW-50OFF',redeem_date:'3 Jan 2027'},
-  {id:5,name:'Free 12" NY Style Any Pizza',description:'Free any 12-inch NY Style pizza. Not applicable on Signature Stuffed Pizza.',label:'Free NY Pizza',code:'PREVIEW-PIZZA',redeem_date:'3 Jan 2027'},
-  {id:6,name:'Get A Free Any Panino, Primo Melt or NY Style Any Slice',description:'Panino Primo Melt valid at Mall and Highstreet locations. NY Style Any Slice valid at Mall locations only.',label:'Free Melt / Slice',code:'PREVIEW-MELT',redeem_date:'3 Jan 2027'}
+  {id:1,name:'Flat 10% OFF on your Next order',description:'Flat 10% OFF on your next order. Can be redeemed immediately or on your next order.',label:'10% OFF',code:'XMAS10',redeem_date:'3 Jan 2027'},
+  {id:2,name:'Flat 25% OFF on your Next order',description:'Flat 25% OFF on your next order.',label:'25% OFF',code:'XMAS25',redeem_date:'3 Jan 2027'},
+  {id:3,name:'Free Garlic Bread',description:'Free garlic bread. Can be redeemed immediately or on your next order.',label:'Garlic Bread',code:'BREADXMAS',redeem_date:'3 Jan 2027'},
+  {id:4,name:'Flat 50% OFF on your Next order',description:'Flat 50% OFF on your next order.',label:'50% OFF',code:'XMAS50',redeem_date:'3 Jan 2027'},
+  {id:5,name:'Free 12" NY Style Any Pizza',description:'Free any 12-inch NY Style pizza. Not applicable on Signature Stuffed Pizza.',label:'Free NY Pizza',code:'PIZZAXMAS',redeem_date:'3 Jan 2027'},
+  {id:6,name:'Get A Free Any Panino, Primo Melt or NY Style Any Slice',description:'Panino Primo Melt valid at Mall and Highstreet locations. NY Style Any Slice valid at Mall locations only.',label:'Free Melt / Slice',code:'PANINOXMAS',redeem_date:'3 Jan 2027'}
 ];
 function node(tag,attrs,text) {
   const n=document.createElementNS(ns,tag);
@@ -38,7 +38,7 @@ function draw(items) {
     else svg.append(node('path',{d:'M200 200 L'+p.join(' ')+' A196 196 0 '+(step>180?1:0)+' 1 '+q.join(' ')+' Z',fill:sliceColour,stroke:'#fffaf0','stroke-width':2}));
     const angle=a+step/2;
     const mobile=matchMedia('(max-width:760px)').matches;
-    const lines=wrapLabel(o.name,mobile?9:11);
+    const lines=wrapLabel(o.label||o.name,mobile?9:11);
     const fontSize=mobile?(lines.length>2?13:15):(lines.length>2?10:12);
     const lineHeight=fontSize*1.15;
     const label=node('text',{x:200,y:80,fill:sliceColour==='#fffaf0'?'#0b4b2e':'#fffaf0',stroke:sliceColour==='#fffaf0'?'none':'#302018','stroke-width':'.5','paint-order':'stroke','text-anchor':'middle','font-family':'Arial,sans-serif','font-weight':'700','font-size':fontSize,transform:'rotate('+(angle+90)+' 200 200)'});
@@ -68,18 +68,18 @@ function celebrate() {
 }
 function showWin(r,confetti=true) {
   el('win-name').textContent=r.name;el('win-description').textContent=r.description;
-  el('win-code').textContent=r.code;el('win-terms').textContent='Kindly redeem this offer by '+r.redeem_date+'.';
+  el('win-code').textContent=r.code;el('win-terms').textContent='Spin The Wheel and win an offer. Campaign running on 24th & 25th December 2026. You can redeem your offer until 24th January 2027.';
   el('win-dialog').showModal();if(confetti) celebrate();
 }
 function showEnded(message) {
   document.body.classList.add('offer-ended');el('wheel-title').textContent='Offer Ended';
-  el('wheel-intro').textContent=message;el('wheel-stage').hidden=true;el('wheel-terms').parentElement.hidden=true;
+  el('wheel-intro').textContent=message;el('wheel-stage').hidden=true;
 }
 function applyPendingOffers() {
   if(pendingOffers===null)return;
   offers=pendingOffers;pendingOffers=null;
   if(!offers.length) {showEnded('All coupon codes have been claimed. Thank you for taking part.');return;}
-  document.body.classList.remove('offer-ended');el('wheel-stage').hidden=false;el('wheel-terms').parentElement.hidden=false;
+  document.body.classList.remove('offer-ended');el('wheel-stage').hidden=false;
   draw(offers);el('spin').disabled=true;el('spin').textContent='Offer revealed';
 }
 el('spin').addEventListener('click',async()=>{
@@ -87,7 +87,7 @@ el('spin').addEventListener('click',async()=>{
   try {
     if(preview) {
       const i=Math.floor(Math.random()*offers.length),offer=offers[i];
-      const result={offer_id:offer.id,name:offer.name,description:offer.description,code:offer.code,redeem_date:offer.redeem_date};
+      const result={offer_id:offer.id,name:offer.label||offer.name,description:offer.description,code:offer.code,redeem_date:offer.redeem_date};
       const angle=360-(i+.5)*360/offers.length;
       el('wheel-disc').style.transform='rotate('+(6*360+angle)+'deg)';
       await new Promise(resolve=>setTimeout(resolve,matchMedia('(prefers-reduced-motion: reduce)').matches?50:6100));
@@ -114,9 +114,8 @@ el('win-dialog').addEventListener('close',applyPendingOffers);
 if(preview) {
   const lead=JSON.parse(sessionStorage.getItem('sbarroPreviewLead')||'null');
   if(!lead) location.replace('/');
-  else {offers=previewOffers;draw(offers);el('wheel-terms').textContent='Client preview only. Sample offer codes are not redeemable.';el('wa-note').textContent='This is a simulated preview. No message was sent.';el('spin').disabled=false;}
+  else {offers=previewOffers;draw(offers);el('wheel-intro').textContent='Your Christmas treat awaits.';el('wa-note').textContent='Your offer is ready to enjoy.';el('spin').disabled=false;}
 } else request('/api/wheel').then(j=>{
-  el('wheel-terms').textContent='Kindly redeem this offer by '+j.redeemDate+'.';
   offers=Array.isArray(j.offers)?j.offers:[];
   if(offers.length) draw(offers);
   if(j.result) {pendingOffers=offers;showWin(j.result,false);return;}

@@ -38,14 +38,6 @@ async function busy(button,fn) {
 }
 let timer,until=0;
 const preview=window.SBARRO_PREVIEW_MODE===true;
-const previewOffers=[
-  {id:1,name:'Flat 10% OFF on your Next order',description:'Flat 10% OFF on your next order. Can be redeemed immediately or on your next order.',label:'10% OFF',code:'PREVIEW-10OFF',redeem_date:'3 Jan 2027'},
-  {id:2,name:'Flat 25% OFF on your Next order',description:'Flat 25% OFF on your next order.',label:'25% OFF',code:'PREVIEW-25OFF',redeem_date:'3 Jan 2027'},
-  {id:3,name:'Free Garlic Bread',description:'Free garlic bread. Can be redeemed immediately or on your next order.',label:'Garlic Bread',code:'PREVIEW-BREAD',redeem_date:'3 Jan 2027'},
-  {id:4,name:'Flat 50% OFF on your Next order',description:'Flat 50% OFF on your next order.',label:'50% OFF',code:'PREVIEW-50OFF',redeem_date:'3 Jan 2027'},
-  {id:5,name:'Free 12" NY Style Any Pizza',description:'Free any 12-inch NY Style pizza. Not applicable on Signature Stuffed Pizza.',label:'Free NY Pizza',code:'PREVIEW-PIZZA',redeem_date:'3 Jan 2027'},
-  {id:6,name:'Get A Free Any Panino, Primo Melt or NY Style Any Slice',description:'Panino Primo Melt valid at Mall and Highstreet locations. NY Style Any Slice valid at Mall locations only.',label:'Free Melt / Slice',code:'PREVIEW-MELT',redeem_date:'3 Jan 2027'}
-];
 function cooldown() {
   until=Date.now()+30000;
   clearInterval(timer);
@@ -65,7 +57,7 @@ $('lead-form').addEventListener('submit',e=>{
     if(preview) {
       sessionStorage.setItem('sbarroPreviewLead',JSON.stringify({name:$('name').value.trim(),mobile:$('mobile').value,email:$('email').value.trim()}));
       $('entry-panel').hidden=true;$('otp-panel').hidden=false;
-      $('otp-intro').textContent='Client preview: enter 123456 to continue. No message will be sent.';
+      $('otp-intro').textContent='Enter the 6-digit verification code for +91 '+$('mobile').value+'.';
       $('otp').value='123456';cooldown();$('otp').focus();return;
     }
     let response;
@@ -86,7 +78,7 @@ $('otp').addEventListener('input',()=>{$('otp').value=$('otp').value.replace(/\D
 $('otp-form').addEventListener('submit',e=>{
   e.preventDefault();busy(e.submitter,async()=>{
     if(preview) {
-      if($('otp').value!=='123456') throw new Error('For this client preview, enter 123456.');
+      if($('otp').value!=='123456') throw new Error('Please enter a valid 6-digit code.');
       location.assign('/wheel');return;
     }
     await api('/api/otp/verify',{code:$('otp').value});location.assign('/wheel');

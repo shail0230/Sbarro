@@ -29,6 +29,7 @@ fs.rmSync(outputDir, { recursive: true, force: true });
 fs.cpSync(sourceDir, outputDir, { recursive: true });
 fs.mkdirSync(path.join(outputDir, 'pages'), { recursive: true });
 fs.copyFileSync(path.join(projectDir, 'pages', 'wheel.html'), path.join(outputDir, 'wheel.html'));
+fs.writeFileSync(path.join(outputDir, 'preview-mode.js'), `window.SBARRO_PREVIEW_MODE=${backendUrl ? 'false' : 'true'};\n`, { mode: 0o644 });
 
 const redirects = ['/admin /admin.html 200'];
 if (backendUrl) {
@@ -41,6 +42,6 @@ if (backendUrl) {
   console.log('Prepared standalone client preview. Use OTP 123456; entries and offers are simulated in the browser.');
 }
 
-redirects.unshift('/wheel /wheel.html 200');
+if (!backendUrl) redirects.unshift('/wheel /wheel.html 200');
 
 fs.writeFileSync(path.join(outputDir, '_redirects'), `${redirects.join('\n')}\n`, { mode: 0o644 });
