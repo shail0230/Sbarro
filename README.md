@@ -12,7 +12,7 @@ cp .env.example .env
 npm start
 ```
 
-On PowerShell use `Copy-Item .env.example .env` for the copy step. Open http://localhost:3000. The included local `.env` enables DEV mode. OTPs and coupon messages appear in the server console. The first DEV startup seeds five illustrative offers, 500 demo codes and a two-day campaign beginning today in IST. The security question answer is the sum shown on the entry form. Use `?src=ebill` for e-bill traffic and `?src=qr` for QR traffic.
+On PowerShell use `Copy-Item .env.example .env` for the copy step. Open http://localhost:3000. The included local `.env` enables DEV mode, which simulates provider acceptance without printing OTPs or sending messages. Configure a real provider in a non-production test environment for a manual delivery journey; the automated suite uses an in-memory provider mock. A fresh DEV database seeds six illustrative offers and 10,000 test codes. Offer counts in real campaigns are read from the uploaded code pool, not configured as fixed counts. The security question answer is the sum shown on the entry form. Use `?src=ebill` for e-bill traffic and `?src=qr` for QR traffic.
 
 Visit `/admin` to manage the campaign. Generate a password hash with `npm run admin-hash -- "your long password"` and place the output in `ADMIN_PASSWORD_HASH` in `.env`, then restart. Use the original password to sign in. Avoid putting real passwords in shared shell histories.
 
@@ -20,7 +20,11 @@ Visit `/admin` to manage the campaign. Generate a password hash with `npm run ad
 
 The brief leaves the final offer descriptions, dates and redemption deadline pending. Replace the demo content in admin before launch. Set two consecutive campaign dates and a redeem-by date. The server uses IST calendar days, including the whole second day. The manual end switch and exhausted inventory end entry immediately.
 
-Edit the five offers, colours, labels and relative weights in admin. A weight of 1 for each offer gives equal probability. Import the POS-generated codes as CSV with headers `code,offer name`. Preview shows counts and duplicate or unknown values. Correct any errors before committing. Multiple imports are supported. Export the participant list as CSV for Excel. Admin displays inventory, verified participants, spins and source counts.
+The six reward names are fixed to the campaign labels. Admin lets you edit descriptions, wheel labels and manual weights. The wheel uses a fixed red, dark green and white palette, hides sold-out offers, and keeps equal visual slices so labels remain readable. The default odds mode is proportional to the number of `available` codes in each offer; manual weights are used only when selected in campaign settings.
+
+Upload the POS ZIP in Campaign admin. The server unpacks CSV/XLSX files in memory and previews row totals, per-offer counts, duplicate codes, codes already in the database, unknown offer names, missing offers and the available pool that a confirmed import would replace. CSV files with `code,offer name` columns are supported; single-offer POS exports can also use `Code` plus an offer-specific filename. The import button is enabled only when 10,000 rows validate and all six offers are represented. On confirmation, old available rows are removed and replaced; issued rows and participant history remain. After commit, the original ZIP is retained under the private, git-ignored `private/pos-code-archives` folder. No coupon values are returned in the preview summary or customer APIs. The standalone command `npm run import-codes -- path\to\codes.zip` only previews; append `--commit` to confirm an eligible import.
+
+The authenticated admin dashboard refreshes every 30 seconds and shows live totals, issued/remaining percentages, current odds, low-stock flags, reconciliation checks, recent spins and issuance charts. Coupon tracking supports code/mobile search, offer/status/source/date filters, sorting and server-side pagination. Coupon values are masked until an admin explicitly reveals one; every reveal is audited. Coupon details include OTP verification time and message logs, with a resend action for failed coupon messages. Excel exports cover all, used, remaining and per-offer summary data and apply formula-safe cell escaping.
 
 For production, initialize a **fresh database** with the final offers and real codes. Demo data is seeded only with DEV mode enabled. Redemption happens in the Sbarro POS. The app displays the redeem-by date and does not enforce redemption.
 
@@ -30,8 +34,10 @@ For production, initialize a **fresh database** with the final offers and real c
 | --- | --- |
 | `PORT` | HTTP listening port, default 3000 |
 | `NODE_ENV` | Set to `production` for secure cookies and production safeguards |
-| `DEV_MODE` | Set to `true` only for local console delivery |
+| `DEV_MODE` | Simulate provider acceptance locally; never prints OTPs or sends messages |
 | `DB_PATH` | Persistent SQLite file path |
+| `BACKUP_DIR` | Optional destination for timestamped backup snapshots |
+| `CODE_ARCHIVE_DIR` | Private, git-ignored directory for source ZIPs after confirmed imports |
 | `OTP_PEPPER` | Long random secret for HMAC hashing OTPs and security answers |
 | `OTP_PROVIDER` | `interakt` (default) or `twilio` for OTP delivery |
 | `INTERAKT_API_KEY` | Interakt API credential |
@@ -53,19 +59,37 @@ For SMS OTP testing or an approved alternate channel, set `OTP_PROVIDER=twilio` 
 
 1. Install dependencies with `npm ci --omit=dev` on Node.js 24+.
 2. Set `NODE_ENV=production`, `DEV_MODE=false`, a strong random `OTP_PEPPER`, the admin hash and provider credentials in your secret manager. Never commit `.env`.
-3. Mount a persistent writable volume for `DB_PATH`. Run one application instance for the background message worker. SQLite transactions protect code allocation during simultaneous requests.
+3. Mount a persistent writable volume for `DB_PATH` and the private code archive folder. Run one application instance for the background message worker. SQLite `BEGIN IMMEDIATE` transactions protect code allocation during simultaneous requests.
 4. Terminate HTTPS at a reverse proxy and configure `TRUST_PROXY` appropriately. Restrict admin access at the network edge and use the same origin for the customer pages and API.
-5. Start with `npm start`, configure the real campaign in admin and import the real POS codes. Test real WhatsApp templates and delivery on the live domain.
-6. Back up the database daily through the redemption period using SQLite's backup mechanism. Test restoration and monitor failed messages.
+5. Start with `npm start`, configure the campaign in admin and preview the real POS ZIP. Confirm import only after the preview reports the expected complete 10,000-code pool. Test real WhatsApp templates and delivery on the live domain.
+6. While the server is running, it writes a protected SQLite snapshot daily at midnight IST under `data/backups` by default. `npm run backup` creates an additional on-demand snapshot; set `BACKUP_DIR` for a separate protected volume. Keep both the database backup and `private/pos-code-archives` on restricted storage, test restoration, and monitor failed messages.
+
+### Deploy the website on Netlify
+
+The easiest supported Netlify setup uses Netlify for the web pages and a persistent Node.js host for the Express backend. This app stores issued coupons, participant history, OTP state and sessions in SQLite, retains private POS ZIP archives, and runs a message worker. Those files and jobs cannot live safely on Netlify's temporary instance disk. Netlify's own server documentation says local disk is cleared when an instance stops and recommends a durable database or blob store for persistent data. A full Netlify-only deployment would require migrating SQLite to a managed relational database and moving the archive and background-job storage.
+
+1. Deploy the Express app on a Node.js 24 host that provides a persistent writable volume. Set `NODE_ENV=production`, `DEV_MODE=false`, `TRUST_PROXY=true`, `DB_PATH`, `BACKUP_DIR`, `CODE_ARCHIVE_DIR`, `OTP_PEPPER`, `ADMIN_PASSWORD_HASH`, and the real messaging provider secrets there. Keep the database, backups and POS archive paths on the persistent volume.
+2. Add the public Netlify site origin to the backend's `ALLOWED_ORIGINS`, for example `https://your-site.netlify.app` (no trailing slash). This lets the backend accept the browser requests forwarded by Netlify.
+3. Connect this repository to Netlify. The included `netlify.toml` sets Node.js 24, runs `npm run netlify:build`, and publishes `netlify-dist`. In Netlify's build environment variables, set `BACKEND_URL` to the backend's HTTPS origin, such as `https://sbarro-api.example.com`, then deploy. The build copies the customer and admin pages and writes same-origin proxy rules for `/api/*` and `/wheel`; `/admin` opens the static admin page. Customer and admin browser requests keep using the Netlify domain, including their session cookies.
+4. For a manual Netlify Drop upload from PowerShell, prepare the publish folder locally:
+
+   ```powershell
+   $env:BACKEND_URL = "https://sbarro-api.example.com"
+   npm run netlify:build
+   ```
+
+   Upload the generated `netlify-dist` folder. Set `BACKEND_URL` to your real backend before building; the script stops if it is missing or is an insecure public URL.
+
+Keep all OTP, admin, database and messaging secrets on the backend host. `BACKEND_URL` is a public build setting, not a secret. After deploying, verify registration, OTP verification, wheel spin, admin sign-in, code import and exports through the Netlify domain.
 
 ## Security and operational notes
 
-OTP values are generated on the server, stored as HMAC hashes and expire after five minutes. Resends wait 30 seconds and are limited to three per hour per number. Three wrong attempts block the number for 15 minutes. The API also limits requests per IP and uses a one-use arithmetic security question. For a public high-volume campaign, replace the basic question with a managed bot protection service and add distributed rate limiting at the edge.
+OTP values are generated on the server, stored as HMAC hashes and expire after five minutes. Resends wait 30 seconds and are limited to three per hour per number. Five wrong attempts block the number for 15 minutes. The API rate limits OTP and admin requests and uses a one-use arithmetic security question. For a public high-volume campaign, replace the basic question with a managed bot protection service and add distributed rate limiting at the edge.
 
-Each mobile has a unique participant row. A transaction assigns a unique available code and records the result. Refreshes and concurrent spin requests return the existing result. The wheel page requires a verified session. Following the brief, an already-used number can retrieve its coupon without another OTP after the security question. This permits anyone who knows a participating number to see its coupon. If coupons are sensitive, require OTP verification for recovery before launch.
+Each mobile has a unique participant row. The code table retains every code: `available` rows are in the live odds and wheel pool; `issued` rows retain participant and timestamp history and are never returned to another winner. Each spin assigns one code and updates the participant in a single immediate SQLite transaction. Refreshes and concurrent spin requests return the same existing result. The wheel page requires a verified session. Following the brief, an already-used number can retrieve its coupon without another OTP after the security question. This permits anyone who knows a participating number to see its coupon. If coupons are sensitive, require OTP verification for recovery before launch.
 
-The database contains personal information. Restrict access, encrypt backups and define a retention policy. OTPs are logged only in DEV mode. Configure production monitoring and provider delivery callbacks as needed.
+The database contains personal information. Restrict access, encrypt backups and define a retention policy. OTP values are not written to application logs; automated test delivery is captured only in memory. Configure production monitoring and provider delivery callbacks as needed.
 
 ## Tests
 
-Run `npm test` for the automated HTTP flow test. It covers validation, session protection, OTP verification and concurrent spin idempotency. See [TEST-CHECKLIST.md](TEST-CHECKLIST.md) for manual checks.
+Run `npm test` for API, OTP, admin import/export, weighted concurrency, IST boundary and rate-limit tests. Run `npm run test:browser` for Playwright customer journeys in Chromium, Firefox and WebKit across desktop, mobile and tablet viewports. Run `npm run backup` to create a timestamped database snapshot.

@@ -1,0 +1,6 @@
+[build]
+  command = "npm run netlify:build"
+  publish = "netlify-dist"
+
+[build.environment]
+  NODE_VERSION = "24"

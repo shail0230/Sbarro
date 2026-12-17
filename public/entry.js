@@ -35,11 +35,6 @@ async function busy(button,fn) {
   finally {button.disabled=false;button.innerHTML=html;}
 }
 let timer,until=0;
-async function loadCaptcha() {
-  const c=await api('/api/otp/captcha');
-  $('captcha-label').textContent='Security question · '+c.question;
-  $('captcha').value='';
-}
 function cooldown() {
   until=Date.now()+30000;
   clearInterval(timer);
@@ -56,10 +51,8 @@ $('lead-form').addEventListener('submit',e=>{
   const valid=fields.map(showError);
   if(valid.includes(false)) {$(fields[valid.indexOf(false)]).focus();return;}
   busy(e.submitter,async()=>{
-    if(!$('captcha').value.trim()) {$('captcha').focus();return;}
     let response;
-    try {response=await api('/api/otp/start',{name:$('name').value,mobile:$('mobile').value,email:$('email').value,source,captcha:$('captcha').value.trim()});}
-    catch(e) {await loadCaptcha().catch(()=>{});throw e;}
+    response=await api('/api/otp/start',{name:$('name').value,mobile:$('mobile').value,email:$('email').value,source});
     if(response.used) {
       if(!response.result) {location.assign('/wheel');return;}
       const r=response.result;
@@ -99,4 +92,3 @@ api('/api/campaign').then(c=>{
     $('status-text').textContent=c.status==='ended'?'This offer has ended. Thank you for your interest.':'This offer starts on '+(c.startDate || 'the campaign start date')+'.';
   }
 }).catch(e=>{$('network-error').textContent=e.message;});
-loadCaptcha().catch(e=>{$('network-error').textContent=e.message;});

@@ -1,11 +1,21 @@
 const el=id=>document.getElementById(id);
 const ns='http://www.w3.org/2000/svg';
-let offers=[],spinning=false;
+let offers=[],spinning=false,pendingOffers=null;
 function node(tag,attrs,text) {
   const n=document.createElementNS(ns,tag);
   for(const [k,v] of Object.entries(attrs)) n.setAttribute(k,v);
   if(text) n.textContent=text;
   return n;
+}
+function wrapLabel(value,maxChars=11) {
+  const words=value.trim().split(/\s+/),lines=[];
+  let line='';
+  for(const word of words) {
+    if(line && (line+' '+word).length>maxChars) {lines.push(line);line=word;}
+    else line=line?line+' '+word:word;
+  }
+  if(line) lines.push(line);
+  return lines;
 }
 function draw(items) {
   const svg=node('svg',{viewBox:'0 0 400 400','aria-hidden':'true'});
@@ -13,10 +23,17 @@ function draw(items) {
   const point=a=>[200+196*Math.cos(a*Math.PI/180),200+196*Math.sin(a*Math.PI/180)];
   items.forEach((o,i)=>{
     const a=-90+i*step,b=a+step, p=point(a),q=point(b);
-    if(n===1) svg.append(node('circle',{cx:200,cy:200,r:196,fill:o.colour}));
-    else svg.append(node('path',{d:'M200 200 L'+p.join(' ')+' A196 196 0 '+(step>180?1:0)+' 1 '+q.join(' ')+' Z',fill:o.colour,stroke:'#f8d998','stroke-width':2}));
+    const palette=['#cd1a2d','#0b4b2e','#fffaf0'];
+    const sliceColour=palette[i%palette.length];
+    if(n===1) svg.append(node('circle',{cx:200,cy:200,r:196,fill:sliceColour}));
+    else svg.append(node('path',{d:'M200 200 L'+p.join(' ')+' A196 196 0 '+(step>180?1:0)+' 1 '+q.join(' ')+' Z',fill:sliceColour,stroke:'#fffaf0','stroke-width':2}));
     const angle=a+step/2;
-    const label=node('text',{x:200,y:80,fill:'#fffaf0',stroke:'#302018','stroke-width':'.5','paint-order':'stroke','text-anchor':'middle','font-family':'Arial,sans-serif','font-weight':'700','font-size':o.label.length>12?13:16,transform:'rotate('+(angle+90)+' 200 200)'},o.label);
+    const mobile=matchMedia('(max-width:760px)').matches;
+    const lines=wrapLabel(o.name,mobile?9:11);
+    const fontSize=mobile?(lines.length>2?13:15):(lines.length>2?10:12);
+    const lineHeight=fontSize*1.15;
+    const label=node('text',{x:200,y:80,fill:sliceColour==='#fffaf0'?'#0b4b2e':'#fffaf0',stroke:sliceColour==='#fffaf0'?'none':'#302018','stroke-width':'.5','paint-order':'stroke','text-anchor':'middle','font-family':'Arial,sans-serif','font-weight':'700','font-size':fontSize,transform:'rotate('+(angle+90)+' 200 200)'});
+    lines.forEach((line,index)=>label.append(node('tspan',{x:200,dy:index===0?-((lines.length-1)*lineHeight)/2:lineHeight},line)));
     svg.append(label);
   });
   el('wheel-disc').replaceChildren(svg);
@@ -26,7 +43,7 @@ async function request(url,method='GET') {
   try {r=await fetch(url,{method,headers:method==='POST'?{'Content-Type':'application/json'}:{},body:method==='POST'?'{}':undefined});}
   catch {throw new Error('Connection failed. Please check your internet and try again.');}
   const j=await r.json();
-  if(!r.ok) {if(r.status===401) location.replace('/');throw new Error(j.error || 'Please try again.');}
+  if(!r.ok) {if(r.status===401) location.replace('/');const error=new Error(j.error || 'Please try again.');error.status=r.status;throw error;}
   return j;
 }
 function celebrate() {
@@ -45,10 +62,22 @@ function showWin(r,confetti=true) {
   el('win-code').textContent=r.code;el('win-terms').textContent='Kindly redeem this offer by '+r.redeem_date+'.';
   el('win-dialog').showModal();if(confetti) celebrate();
 }
+function showEnded(message) {
+  document.body.classList.add('offer-ended');el('wheel-title').textContent='Offer Ended';
+  el('wheel-intro').textContent=message;el('wheel-stage').hidden=true;el('wheel-terms').parentElement.hidden=true;
+}
+function applyPendingOffers() {
+  if(pendingOffers===null)return;
+  offers=pendingOffers;pendingOffers=null;
+  if(!offers.length) {showEnded('All coupon codes have been claimed. Thank you for taking part.');return;}
+  document.body.classList.remove('offer-ended');el('wheel-stage').hidden=false;el('wheel-terms').parentElement.hidden=false;
+  draw(offers);el('spin').disabled=true;el('spin').textContent='Offer revealed';
+}
 el('spin').addEventListener('click',async()=>{
   if(spinning) return;spinning=true;el('spin').disabled=true;el('spin').textContent='Spinning…';el('wheel-error').textContent='';
   try {
     const j=await request('/api/spin','POST');
+    pendingOffers=Array.isArray(j.offers)?j.offers:null;
     const i=offers.findIndex(o=>o.id===j.result.offer_id);
     if(i>=0) {
       const angle=360-(i+.5)*360/offers.length;
@@ -63,8 +92,13 @@ el('copy').addEventListener('click',async()=>{
   catch {el('copy').textContent='Select the code to copy';}
 });
 el('close-win').addEventListener('click',()=>el('win-dialog').close());
+ el('close-voucher').addEventListener('click',()=>el('win-dialog').close());
+el('win-dialog').addEventListener('close',applyPendingOffers);
 request('/api/wheel').then(j=>{
   el('wheel-terms').textContent='Kindly redeem this offer by '+j.redeemDate+'.';
-  if(j.result) {showWin(j.result,false);return;}
-  offers=j.offers;draw(offers);el('spin').disabled=!offers.length;
-}).catch(e=>{el('wheel-error').textContent=e.message;});
+  offers=Array.isArray(j.offers)?j.offers:[];
+  if(offers.length) draw(offers);
+  if(j.result) {pendingOffers=offers;showWin(j.result,false);return;}
+  if(!offers.length){showEnded('All coupon codes have been claimed. Thank you for taking part.');return;}
+  el('spin').disabled=false;
+}).catch(e=>{if(e.status===409)showEnded(e.message);else el('wheel-error').textContent=e.message;el('spin').disabled=true;});

@@ -4,22 +4,32 @@
 <form id="login" class="admin-box"><h2>Sign in</h2><div class="field"><label for="password">Admin password</label><input id="password" type="password" autocomplete="current-password" required></div><button class="primary">Sign in</button></form>
 <div id="dashboard" hidden>
 <div class="admin-toolbar"><button id="refresh" class="text-button">Refresh dashboard</button><button id="logout" class="text-button">Sign out</button></div>
-<section class="admin-box"><h2>Overview</h2><p id="stats"></p><div id="offer-stats"></div></section>
+<section class="admin-box"><h2>Overview</h2><div id="dashboard-cards" class="dashboard-cards"></div><p id="stats"></p>
+<h3>Reward inventory and live odds</h3><div class="table-wrap"><table><thead><tr><th>Offer</th><th>Total codes</th><th>Issued</th><th>Remaining</th><th>Used</th><th>Remaining</th><th>Win chance</th></tr></thead><tbody id="offer-stats"></tbody><tfoot id="offer-total"></tfoot></table></div><p id="wheel-count"></p>
+<h3>Used vs remaining by offer</h3><div id="offer-chart" class="offer-chart"></div>
+<h3>Reconciliation</h3><div id="reconciliation"></div><p id="resend-failures"></p><div id="failed-coupons"></div>
+<h3>Recent 20 spins</h3><div class="table-wrap"><table><thead><tr><th>Time</th><th>Name</th><th>Mobile</th><th>Offer</th><th>Code</th></tr></thead><tbody id="recent-spins"></tbody></table></div></section>
+<section class="admin-box"><h2>Coupon tracking</h2><div class="admin-toolbar"><div><button id="used-tab" class="text-button">Used coupons</button><button id="remaining-tab" class="text-button">Remaining coupons</button></div><span id="coupon-total"></span></div>
+<div class="coupon-filters"><label>Search code or mobile<input id="coupon-q" type="search"></label><label>Offer<select id="coupon-offer"><option value="">All offers</option></select></label><label>Status<select id="coupon-status"><option value="">All statuses</option><option value="issued">Issued</option><option value="available">Available</option></select></label><label>From<input id="coupon-from" type="date"></label><label>To<input id="coupon-to" type="date"></label><label>Source<select id="coupon-source"><option value="">All sources</option><option value="qr">QR</option><option value="ebill">E-bill</option></select></label><button id="coupon-search" class="primary">Apply filters</button></div>
+<p><label>Export <select id="export-mode"><option value="all">All coupons</option><option value="used">Used coupons</option><option value="remaining">Remaining coupons</option><option value="summary">Per-offer summary</option></select></label> <button id="coupon-export" class="text-button">Download Excel</button></p>
+<div class="table-wrap"><table><thead><tr><th><button data-sort="code">Code</button></th><th><button data-sort="offer">Offer</button></th><th><button data-sort="status">Status</button></th><th><button data-sort="name">Issued to</button></th><th><button data-sort="mobile">Mobile</button></th><th><button data-sort="email">Email</button></th><th><button data-sort="issued_at">Issued date/time</button></th><th><button data-sort="source">Source</button></th><th><button data-sort="message_status">WhatsApp</button></th><th></th></tr></thead><tbody id="coupon-rows"></tbody></table></div><div class="admin-toolbar"><button id="coupon-prev" class="text-button">Previous</button><span id="coupon-page"></span><button id="coupon-next" class="text-button">Next</button></div></section>
+<section class="admin-box"><h2>Coupon issue timeline</h2><h3>Hourly (last 48 hours)</h3><div id="hour-chart" class="timeline-chart"></div><h3>Daily (last 30 days)</h3><div id="day-chart" class="timeline-chart"></div></section>
+<dialog id="coupon-detail"><button id="detail-close" class="text-button">Close</button><div id="detail-body"></div></dialog>
 <section class="admin-box"><h2>Campaign settings</h2><form id="settings">
 <div class="field"><label for="start-date">Start date (IST)</label><input type="date" id="start-date" required></div>
 <div class="field"><label for="end-date">End date (IST)</label><input type="date" id="end-date" required></div>
 <div class="field"><label for="redeem-date">Redeem by</label><input type="date" id="redeem-date" required></div>
+<div class="field"><label for="odds-mode">Odds mode</label><select id="odds-mode"><option value="proportional">Proportional to remaining codes</option><option value="manual">Manual offer weights</option></select></div>
 <label><input type="checkbox" id="ended"> End campaign manually</label><button class="primary">Save settings</button></form></section>
-<section class="admin-box"><h2>Offers</h2><p>Update an offer or create one of the five campaign offers.</p><div id="offer-edit-list"></div>
+<section class="admin-box"><h2>Offers</h2><p>Update an offer or create one of the six campaign offers.</p><div id="offer-edit-list"></div>
 <form id="offer-form"><h3 id="offer-heading">New offer</h3>
 <div class="field"><label for="offer-name">Offer name</label><input id="offer-name" required maxlength="200"></div>
 <div class="field"><label for="description">Description</label><input id="description" required maxlength="200"></div>
 <div class="field"><label for="label">Wheel label</label><input id="label" required maxlength="20"></div>
-<div class="field"><label for="colour">Slice colour</label><input id="colour" type="color" value="#cd1a2d"></div>
 <div class="field"><label for="weight">Weight</label><input id="weight" type="number" min=".01" max="1000" step="any" value="1" required></div>
 <label><input type="checkbox" id="active" checked> Active</label><button class="primary">Save offer</button><button type="button" id="new-offer" class="text-button">New offer</button></form></section>
-<section class="admin-box"><h2>Import codes</h2><p>Upload a CSV with headers <strong>code,offer name</strong>. Preview before importing.</p>
-<div class="field"><label for="csv">CSV file</label><input id="csv" type="file" accept=".csv,text/csv"></div>
-<button id="preview" class="primary">Preview import</button><pre id="summary"></pre><button id="commit" class="primary" disabled>Import codes</button></section>
-<section class="admin-box"><h2>Participants</h2><div class="field"><label for="search">Search mobile</label><input id="search" type="search" inputmode="numeric"></div><button id="search-button" class="primary">Search</button><p><a id="export" href="/api/admin/participants?export=csv">Export CSV</a></p><div class="table-wrap"><table><thead><tr><th>Name</th><th>Mobile</th><th>Email</th><th>Source</th><th>Offer</th><th>Code</th><th>Message</th></tr></thead><tbody id="participants"></tbody></table></div></section>
+<section class="admin-box"><h2>Import POS codes</h2><p>Upload one ZIP containing CSV or Excel files. Preview totals and validation first; codes are imported as available only after you confirm.</p>
+<div class="field"><label for="codes-file">POS code ZIP</label><input id="codes-file" type="file" accept=".zip,application/zip"></div>
+<button id="preview" class="primary">Preview ZIP</button><pre id="summary"></pre><button id="commit" class="primary" disabled>Confirm and import codes</button></section>
+<section class="admin-box"><h2>Participants</h2><div class="field"><label for="search">Search mobile</label><input id="search" type="search" inputmode="numeric"></div><button id="search-button" class="primary">Search</button><p><a id="export" href="/api/admin/participants?export=xlsx">Export Excel</a></p><div class="table-wrap"><table><thead><tr><th>Name</th><th>Mobile</th><th>Email</th><th>Source</th><th>Offer</th><th>Code</th><th>Message</th></tr></thead><tbody id="participants"></tbody></table></div></section>
 </div></main></body></html>

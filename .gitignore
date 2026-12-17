@@ -1,6 +1,11 @@
 node_modules/
+netlify-dist/
 .env
 data/*
 !data/.gitkeep
+private/
 *.sqlite*
 coverage/
+test-results/
+playwright-report/
+debug.log

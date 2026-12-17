@@ -1,5 +1,5 @@
 const el=id=>document.getElementById(id);
-let offerId=null,csv='';
+let offerId=null,previewId=null,availableToReplace=0,couponPage=1,couponSort='issued_at',couponDir='desc',couponMode='all',couponFilters={};
 async function api(url,body) {
   let r;
   try {r=await fetch('/api/admin/'+url,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});}
@@ -9,55 +9,57 @@ async function api(url,body) {
 function action(fn) {return async e=>{e?.preventDefault();el('admin-error').textContent='';try {await fn();} catch(err){el('admin-error').textContent=err.message;window.scrollTo(0,0);}};}
 function edit(o) {
   offerId=o?.id || null;el('offer-heading').textContent=o?'Edit offer':'New offer';
-  for(const k of ['name','description','label','colour','weight']) {
-    const id=k==='name'?'offer-name':k;
-    el(id).value=o?o[k]:({colour:'#cd1a2d',weight:1}[k] || '');
-  }
+  for(const k of ['name','description','label','weight']) {const id=k==='name'?'offer-name':k;el(id).value=o?o[k]:({weight:1}[k] || '');}
   el('active').checked=o?!!o.active:true;
 }
+const pct=n=>`${Number(n||0).toFixed(1)}%`;
+function cell(row,value,className=''){const td=document.createElement('td');td.textContent=value??'—';if(className)td.className=className;row.append(td);return td;}
 async function participants() {
-  const q=encodeURIComponent(el('search').value);
-  const rows=await api('participants?mobile='+q);
-  el('export').href='/api/admin/participants?export=csv&mobile='+q;
-  el('participants').replaceChildren();
-  for(const r of rows) {
-    const tr=document.createElement('tr');
-    for(const k of ['name','mobile','email','source','offer','code','message_status']) {
-      const td=document.createElement('td');td.textContent=r[k] || '—';tr.append(td);
-    }
-    el('participants').append(tr);
-  }
+  const q=encodeURIComponent(el('search').value),rows=await api('participants?mobile='+q);
+  el('export').href='/api/admin/participants?export=xlsx&mobile='+q;el('participants').replaceChildren();
+  for(const r of rows){const tr=document.createElement('tr');for(const k of ['name','mobile','email','source','offer','code','message_status'])cell(tr,r[k]);el('participants').append(tr);}
 }
-async function load() {
-  const d=await api('dashboard');el('login').hidden=true;el('dashboard').hidden=false;
-  el('stats').textContent='OTPs sent: '+d.otps+' · Verified: '+d.verified+' · Spins: '+d.spins+' · Sources: '+d.sources.map(s=>s.source+' '+s.n).join(', ');
-  el('offer-stats').replaceChildren();el('offer-edit-list').replaceChildren();
-  for(const o of d.offers) {
-    const p=document.createElement('p');p.textContent=o.name+' · '+o.issued+' issued · '+o.remaining+' remaining';el('offer-stats').append(p);
+function renderDashboard(d){
+  const cards=[['Total codes',d.totalCodes],['Issued',d.issued],['Remaining',d.remaining],['Spins today',d.spinsToday],['OTPs sent',d.otps],['OTPs verified',d.verified],['Drop-off',d.dropoff]];
+  el('dashboard-cards').replaceChildren();for(const [label,value] of cards){const card=document.createElement('div');card.className='dashboard-card';const strong=document.createElement('strong');strong.textContent=value??0;const small=document.createElement('span');small.textContent=label;card.append(strong,small);el('dashboard-cards').append(card);}
+  el('stats').textContent=`Sources: ${(d.sources||[]).map(s=>`${s.source||'unknown'} ${s.n}`).join(' · ')||'none'} · Odds mode: ${d.oddsMode}`;
+  el('offer-stats').replaceChildren();el('offer-edit-list').replaceChildren();el('offer-offer')?.replaceChildren();
+  let totalUsed=0,totalRemaining=0;
+  for(const o of d.offers){totalUsed+=o.issued;totalRemaining+=o.remaining;
+    const tr=document.createElement('tr');tr.className=o.remaining===0?'inventory-empty':o.remainingPercent<10?'inventory-low':'';
+    cell(tr,o.name);cell(tr,o.total);cell(tr,o.issued);cell(tr,o.remaining);cell(tr,pct(o.usedPercent));cell(tr,pct(o.remainingPercent));cell(tr,pct(o.winProbability));el('offer-stats').append(tr);
     const b=document.createElement('button');b.type='button';b.className='text-button offer-choice';b.textContent='Edit '+o.name;b.onclick=()=>edit(o);el('offer-edit-list').append(b);
+    const option=document.createElement('option');option.value=o.id;option.textContent=o.name;el('coupon-offer').append(option);
   }
-  if(d.settings) {
-    el('start-date').value=d.settings.start_date;el('end-date').value=d.settings.end_date;
-    el('redeem-date').value=d.settings.redeem_date;el('ended').checked=!!d.settings.ended;
-  }
-  await participants();
+  const totalRow=document.createElement('tr');totalRow.innerHTML='';cell(totalRow,'Total');cell(totalRow,d.totalCodes);cell(totalRow,totalUsed);cell(totalRow,totalRemaining);cell(totalRow,pct(d.totalCodes?totalUsed/d.totalCodes*100:0));cell(totalRow,pct(d.totalCodes?totalRemaining/d.totalCodes*100:0));cell(totalRow,pct(d.remaining?100:0));el('offer-total').replaceChildren(totalRow);
+  el('wheel-count').textContent=`Offers on the wheel: ${d.wheelOffers} of 6`;
+  el('offer-chart').replaceChildren();for(const o of d.offers){const item=document.createElement('div');item.className='offer-chart-row';const title=document.createElement('span');title.textContent=o.name;const rail=document.createElement('div');rail.className='chart-rail';const issued=document.createElement('i');issued.className='chart-issued';issued.style.width=pct(o.total?o.issued/o.total*100:0);const available=document.createElement('i');available.className='chart-available';available.style.width=pct(o.total?o.remaining/o.total*100:0);rail.append(issued,available);item.append(title,rail);el('offer-chart').append(item);}
+  const checks=d.reconciliation,ok=checks.countsMatch&&checks.uniqueAssignment&&(checks.offers||[]).every(o=>o.matched);el('reconciliation').replaceChildren();const summary=document.createElement('p');summary.textContent=`${ok?'✓':'⚠'} Overall: ${checks.total} total = ${checks.issued} issued + ${checks.available} available · duplicate participant assignments: ${checks.duplicateParticipants} · duplicate participant code links: ${checks.duplicateAssignments}`;el('reconciliation').append(summary);for(const o of checks.offers||[]){const p=document.createElement('p');p.textContent=`${o.matched?'✓':'⚠'} ${o.name}: ${o.total||0} = ${o.issued||0} issued + ${o.available||0} available`;el('reconciliation').append(p);}el('reconciliation').className=ok?'check-ok':'check-failed';
+  el('resend-failures').textContent=`Issued coupon messages with failed delivery and no successful retry: ${d.couponMessageFailures}`;
+  el('failed-coupons').replaceChildren();for(const r of d.failedCoupons||[]){const p=document.createElement('p');p.textContent=`${r.name} · ${r.mobile} · ${r.offer} `;const b=document.createElement('button');b.type='button';b.className='text-button';b.textContent='Resend coupon';b.onclick=action(async()=>{await api(`coupons/${r.id}/resend`,{});await load();});p.append(b);el('failed-coupons').append(p);}
+  el('recent-spins').replaceChildren();for(const r of d.recent){const tr=document.createElement('tr');cell(tr,r.spun_at?new Date(r.spun_at).toLocaleString():'');cell(tr,r.name);cell(tr,r.mobile);cell(tr,r.offer);cell(tr,r.code);el('recent-spins').append(tr);}
 }
+async function loadTimeline(){const d=await api('coupon-timeline');for(const [key,id] of [['hours','hour-chart'],['days','day-chart']]){const host=el(id);host.replaceChildren();const max=Math.max(1,...d[key].map(v=>v.count));for(const row of d[key]){const bar=document.createElement('div');bar.className='timeline-bar';bar.title=`${row.bucket}: ${row.count}`;bar.style.height=`${Math.max(3,row.count/max*100)}%`;const label=document.createElement('small');label.textContent=row.bucket.slice(key==='hours'?11:5);bar.append(label);host.append(bar);}}}
+function couponQuery(){const p=new URLSearchParams({...couponFilters,page:String(couponPage),limit:'50',sort:couponSort,dir:couponDir});return p.toString();}
+async function loadCoupons(){const d=await api('coupons?'+couponQuery());el('coupon-total').textContent=`${d.total} coupons`;el('coupon-page').textContent=`Page ${d.page} of ${Math.max(1,d.pages)}`;el('coupon-prev').disabled=d.page<=1;el('coupon-next').disabled=d.page>=d.pages;el('coupon-rows').replaceChildren();
+  for(const r of d.rows){const tr=document.createElement('tr');tr.className='coupon-row';tr.onclick=()=>showCoupon(r.id);cell(tr,r.code);cell(tr,r.offer);cell(tr,r.status);cell(tr,r.name);cell(tr,r.mobile);cell(tr,r.email);cell(tr,r.issued_at?new Date(r.issued_at).toLocaleString():'');cell(tr,r.source);cell(tr,r.message_status);
+    const actions=document.createElement('td');const reveal=document.createElement('button');reveal.type='button';reveal.className='text-button';reveal.textContent='Reveal';reveal.onclick=async e=>{e.stopPropagation();const result=await api(`coupons/${r.id}/reveal`,{});cell(tr,result.code).replaceWith(Object.assign(document.createElement('td'),{textContent:result.code}));reveal.disabled=true;reveal.textContent='Revealed';};actions.append(reveal);tr.append(actions);el('coupon-rows').append(tr);}
+}
+async function showCoupon(id){const d=await api('coupons/'+id);const host=el('detail-body');host.replaceChildren();const h=document.createElement('h2');h.textContent='Coupon details';host.append(h);for(const [label,value] of [['Code',d.code],['Offer',d.offer],['Status',d.status],['Winner',d.name],['Mobile',d.mobile],['Email',d.email],['Source',d.source],['OTP verified',d.verified_at?new Date(d.verified_at).toLocaleString():'—'],['Spin time',d.spun_at?new Date(d.spun_at).toLocaleString():'—']]){const p=document.createElement('p');p.textContent=`${label}: ${value||'—'}`;host.append(p);}
+  if(d.id){const button=document.createElement('button');button.type='button';button.className='text-button';button.textContent='Reveal code';button.onclick=async()=>{const r=await api(`coupons/${d.id}/reveal`,{});button.replaceWith(document.createTextNode(r.code));};host.append(button);}
+  const table=document.createElement('table');const head=document.createElement('tr');for(const label of ['Message type','Interakt message ID','Status','Error','Time'])cell(head,label);table.append(head);for(const m of d.messages||[]){const tr=document.createElement('tr');for(const v of [m.type,m.provider_id,m.status,m.error,m.created_at?new Date(m.created_at).toLocaleString():''])cell(tr,v);table.append(tr);}host.append(table);
+  if(d.status==='Issued'&&d.message_status==='failed'){const resend=document.createElement('button');resend.type='button';resend.className='primary';resend.textContent='Resend coupon';resend.onclick=async()=>{await api(`coupons/${d.id}/resend`,{});await showCoupon(id);await load();};host.append(resend);}el('coupon-detail').showModal();
+}
+async function load(){const d=await api('dashboard');el('login').hidden=true;el('dashboard').hidden=false;renderDashboard(d);if(d.settings){el('start-date').value=d.settings.start_date;el('end-date').value=d.settings.end_date;el('redeem-date').value=d.settings.redeem_date;el('ended').checked=!!d.settings.ended;el('odds-mode').value=d.settings.odds_mode||'proportional';}await participants();await loadCoupons();await loadTimeline();}
 el('login').onsubmit=action(async()=>{await api('login',{password:el('password').value});el('password').value='';await load();});
-el('logout').onclick=action(async()=>{await api('logout',{});location.reload();});
-el('refresh').onclick=action(load);
-el('settings').onsubmit=action(async()=>{
-  await api('settings',{start_date:el('start-date').value,end_date:el('end-date').value,redeem_date:el('redeem-date').value,ended:el('ended').checked});await load();
-});
-el('offer-form').onsubmit=action(async()=>{
-  await api('offers',{id:offerId,name:el('offer-name').value,description:el('description').value,label:el('label').value,colour:el('colour').value,weight:Number(el('weight').value),active:el('active').checked});edit(null);await load();
-});
-el('new-offer').onclick=()=>edit(null);
-el('csv').onchange=()=>{csv='';el('commit').disabled=true;el('summary').textContent='';};
-el('preview').onclick=action(async()=>{
-  const f=el('csv').files[0];if(!f) throw new Error('Choose a CSV file.');
-  csv=await f.text();const j=await api('import',{csv});el('summary').textContent=JSON.stringify(j.summary,null,2);
-  el('commit').disabled=!!(j.summary.duplicates.length || j.summary.existing.length || j.summary.unknown.length || j.summary.invalid.length || !j.summary.total);
-});
-el('commit').onclick=action(async()=>{await api('import',{csv,commit:true});el('commit').disabled=true;el('summary').textContent='Import complete.';await load();});
-el('search-button').onclick=action(participants);
-api('dashboard').then(()=>load()).catch(()=>{});
+el('logout').onclick=action(async()=>{await api('logout',{});location.reload();});el('refresh').onclick=action(load);
+el('settings').onsubmit=action(async()=>{await api('settings',{start_date:el('start-date').value,end_date:el('end-date').value,redeem_date:el('redeem-date').value,ended:el('ended').checked,odds_mode:el('odds-mode').value});await load();});
+el('offer-form').onsubmit=action(async()=>{await api('offers',{id:offerId,name:el('offer-name').value,description:el('description').value,label:el('label').value,weight:Number(el('weight').value),active:el('active').checked});edit(null);await load();});el('new-offer').onclick=()=>edit(null);
+el('codes-file').onchange=()=>{previewId=null;availableToReplace=0;el('commit').disabled=true;el('summary').textContent='';};
+el('preview').onclick=action(async()=>{const f=el('codes-file').files[0];if(!f)throw new Error('Choose a ZIP file.');let r;try{r=await fetch('/api/admin/import/preview',{method:'POST',headers:{'Content-Type':'application/zip','X-File-Name':f.name.replace(/[\r\n]/g,'')},body:f});}catch{throw new Error('Upload failed. Check your connection and try again.');}const j=await r.json();if(!r.ok)throw new Error(j.error||'Could not preview the ZIP.');previewId=j.previewId;availableToReplace=j.summary.availableCodesToReplace||0;el('summary').textContent=JSON.stringify({files:j.files,...j.summary},null,2);el('commit').disabled=!j.valid;});
+el('commit').onclick=action(async()=>{if(!previewId)throw new Error('Preview a ZIP before importing.');const prompt=availableToReplace?`This will replace ${availableToReplace} available codes. All issued codes and participant history will be preserved. Continue?`:'Import the validated POS codes into this campaign?';if(!window.confirm(prompt))return;const j=await api('import/commit',{previewId});previewId=null;availableToReplace=0;el('commit').disabled=true;el('summary').textContent='Import complete. '+j.total+' codes are available.';await load();});
+el('search-button').onclick=action(participants);el('coupon-search').onclick=action(async()=>{couponFilters={q:el('coupon-q').value,offer:el('coupon-offer').value,status:el('coupon-status').value,from:el('coupon-from').value,to:el('coupon-to').value,source:el('coupon-source').value};couponMode='all';couponPage=1;await loadCoupons();});
+el('used-tab').onclick=action(async()=>{couponMode='used';el('coupon-status').value='issued';couponFilters.status='issued';couponPage=1;await loadCoupons();});el('remaining-tab').onclick=action(async()=>{couponMode='remaining';el('coupon-status').value='available';couponFilters.status='available';couponPage=1;await loadCoupons();});
+el('coupon-prev').onclick=action(async()=>{couponPage=Math.max(1,couponPage-1);await loadCoupons();});el('coupon-next').onclick=action(async()=>{couponPage++;await loadCoupons();});for(const b of document.querySelectorAll('[data-sort]'))b.onclick=action(async()=>{couponSort=b.dataset.sort;couponDir=couponDir==='asc'?'desc':'asc';await loadCoupons();});
+el('coupon-export').onclick=()=>{const q=new URLSearchParams({...couponFilters,mode:el('export-mode').value});location.href='/api/admin/export?'+q.toString();};el('detail-close').onclick=()=>el('coupon-detail').close();
+api('dashboard').then(()=>load()).catch(()=>{});setInterval(()=>{if(!el('dashboard').hidden)load().catch(()=>{});},30000);
