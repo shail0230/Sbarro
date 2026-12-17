@@ -3,12 +3,12 @@ const ns='http://www.w3.org/2000/svg';
 const preview=window.SBARRO_PREVIEW_MODE===true;
 let offers=[],spinning=false,pendingOffers=null;
 const previewOffers=[
-  {id:1,name:'Free Garlic Bread',description:'Enjoy a delicious garlic bread on us.',code:'PREVIEW-BREAD',redeem_date:'3 Jan 2027'},
-  {id:2,name:'20% Off',description:'Get 20% off your next Sbarro order.',code:'PREVIEW-20OFF',redeem_date:'3 Jan 2027'},
-  {id:3,name:'Free Beverage',description:'Enjoy a refreshing beverage on us.',code:'PREVIEW-DRINK',redeem_date:'3 Jan 2027'},
-  {id:4,name:'Buy One Get One',description:'Enjoy a BOGO offer on your next visit.',code:'PREVIEW-BOGO',redeem_date:'3 Jan 2027'},
-  {id:5,name:'Free Dessert',description:'Enjoy a sweet treat on us.',code:'PREVIEW-DESSERT',redeem_date:'3 Jan 2027'},
-  {id:6,name:'10% Off',description:'Get 10% off your next Sbarro order.',code:'PREVIEW-10OFF',redeem_date:'3 Jan 2027'}
+  {id:1,name:'Flat 10% OFF on your Next order',description:'Flat 10% OFF on your next order. Can be redeemed immediately or on your next order.',label:'10% OFF',code:'PREVIEW-10OFF',redeem_date:'3 Jan 2027'},
+  {id:2,name:'Flat 25% OFF on your Next order',description:'Flat 25% OFF on your next order.',label:'25% OFF',code:'PREVIEW-25OFF',redeem_date:'3 Jan 2027'},
+  {id:3,name:'Free Garlic Bread',description:'Free garlic bread. Can be redeemed immediately or on your next order.',label:'Garlic Bread',code:'PREVIEW-BREAD',redeem_date:'3 Jan 2027'},
+  {id:4,name:'Flat 50% OFF on your Next order',description:'Flat 50% OFF on your next order.',label:'50% OFF',code:'PREVIEW-50OFF',redeem_date:'3 Jan 2027'},
+  {id:5,name:'Free 12" NY Style Any Pizza',description:'Free any 12-inch NY Style pizza. Not applicable on Signature Stuffed Pizza.',label:'Free NY Pizza',code:'PREVIEW-PIZZA',redeem_date:'3 Jan 2027'},
+  {id:6,name:'Get A Free Any Panino, Primo Melt or NY Style Any Slice',description:'Panino Primo Melt valid at Mall and Highstreet locations. NY Style Any Slice valid at Mall locations only.',label:'Free Melt / Slice',code:'PREVIEW-MELT',redeem_date:'3 Jan 2027'}
 ];
 function node(tag,attrs,text) {
   const n=document.createElementNS(ns,tag);
