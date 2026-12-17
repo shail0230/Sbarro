@@ -38,7 +38,6 @@ if (backendUrl) {
   );
   console.log(`Prepared Netlify site with API and wheel proxy to ${backendUrl.origin}.`);
 } else {
-  fs.writeFileSync(path.join(outputDir, 'preview-mode.js'), "window.SBARRO_PREVIEW_MODE=true;\n", { mode: 0o644 });
   console.log('Prepared standalone client preview. Use OTP 123456; entries and offers are simulated in the browser.');
 }
 
