@@ -25,8 +25,10 @@ async function api(url,body) {
   let r;
   try {r=await fetch(url,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});}
   catch {throw new Error('Connection failed. Please check your internet and try again.');}
-  const data=await r.json().catch(()=>({}));
-  if(!r.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
+  const isJson=(r.headers.get('content-type')||'').includes('application/json');
+  const data=isJson?await r.json().catch(()=>({})):{};
+  if(!r.ok) throw new Error(data.error || 'Could not connect to the campaign service. Please try again later.');
+  if(!isJson) throw new Error('Could not connect to the campaign service. Please try again later.');
   return data;
 }
 async function busy(button,fn) {
@@ -85,7 +87,6 @@ $('used-copy').addEventListener('click',async()=>{
   catch {$('used-copy').textContent='Select the code to copy';}
 });
 api('/api/campaign').then(c=>{
-  if(c.redeemDate) $('terms-text').textContent='Kindly redeem this offer by '+c.redeemDate+'.';
   if(c.status!=='active') {
     $('entry-panel').hidden=true;$('status-panel').hidden=false;
     $('status-title').textContent=c.status==='ended'?'Offer ended':'Coming soon';
