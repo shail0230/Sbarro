@@ -4,7 +4,8 @@ const path = require('node:path');
 const projectDir = path.resolve(__dirname, '..');
 const sourceDir = path.join(projectDir, 'public');
 const outputDir = path.join(projectDir, 'netlify-dist');
-const rawBackendUrl = (process.env.BACKEND_URL || '').trim();
+const isPreview = process.env.PREVIEW_MODE !== 'false';
+const rawBackendUrl = isPreview ? '' : (process.env.BACKEND_URL || '').trim();
 let backendUrl;
 if (rawBackendUrl) {
   try {
@@ -29,7 +30,12 @@ fs.rmSync(outputDir, { recursive: true, force: true });
 fs.cpSync(sourceDir, outputDir, { recursive: true });
 fs.mkdirSync(path.join(outputDir, 'pages'), { recursive: true });
 fs.copyFileSync(path.join(projectDir, 'pages', 'wheel.html'), path.join(outputDir, 'wheel.html'));
-fs.writeFileSync(path.join(outputDir, 'preview-mode.js'), `window.SBARRO_PREVIEW_MODE=${backendUrl ? 'false' : 'true'};\n`, { mode: 0o644 });
+fs.writeFileSync(path.join(outputDir, 'preview-mode.js'), `window.SBARRO_PREVIEW_MODE=${isPreview};\n`, { mode: 0o644 });
+for (const file of ['entry.js', 'wheel.js']) {
+  const target = path.join(outputDir, file);
+  const source = fs.readFileSync(target, 'utf8');
+  fs.writeFileSync(target, source.replace('const preview=window.SBARRO_PREVIEW_MODE===true;', `const preview=${isPreview};`), { mode: 0o644 });
+}
 
 const redirects = ['/admin /admin.html 200'];
 if (backendUrl) {
