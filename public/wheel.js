@@ -1,6 +1,15 @@
 const el=id=>document.getElementById(id);
 const ns='http://www.w3.org/2000/svg';
+const preview=window.SBARRO_PREVIEW_MODE===true;
 let offers=[],spinning=false,pendingOffers=null;
+const previewOffers=[
+  {id:1,name:'Free Garlic Bread',description:'Enjoy a delicious garlic bread on us.',code:'PREVIEW-BREAD',redeem_date:'3 Jan 2027'},
+  {id:2,name:'20% Off',description:'Get 20% off your next Sbarro order.',code:'PREVIEW-20OFF',redeem_date:'3 Jan 2027'},
+  {id:3,name:'Free Beverage',description:'Enjoy a refreshing beverage on us.',code:'PREVIEW-DRINK',redeem_date:'3 Jan 2027'},
+  {id:4,name:'Buy One Get One',description:'Enjoy a BOGO offer on your next visit.',code:'PREVIEW-BOGO',redeem_date:'3 Jan 2027'},
+  {id:5,name:'Free Dessert',description:'Enjoy a sweet treat on us.',code:'PREVIEW-DESSERT',redeem_date:'3 Jan 2027'},
+  {id:6,name:'10% Off',description:'Get 10% off your next Sbarro order.',code:'PREVIEW-10OFF',redeem_date:'3 Jan 2027'}
+];
 function node(tag,attrs,text) {
   const n=document.createElementNS(ns,tag);
   for(const [k,v] of Object.entries(attrs)) n.setAttribute(k,v);
@@ -76,6 +85,14 @@ function applyPendingOffers() {
 el('spin').addEventListener('click',async()=>{
   if(spinning) return;spinning=true;el('spin').disabled=true;el('spin').textContent='Spinning…';el('wheel-error').textContent='';
   try {
+    if(preview) {
+      const i=Math.floor(Math.random()*offers.length),offer=offers[i];
+      const result={offer_id:offer.id,name:offer.name,description:offer.description,code:offer.code,redeem_date:offer.redeem_date};
+      const angle=360-(i+.5)*360/offers.length;
+      el('wheel-disc').style.transform='rotate('+(6*360+angle)+'deg)';
+      await new Promise(resolve=>setTimeout(resolve,matchMedia('(prefers-reduced-motion: reduce)').matches?50:6100));
+      showWin(result);el('spin').textContent='Offer revealed';return;
+    }
     const j=await request('/api/spin','POST');
     pendingOffers=Array.isArray(j.offers)?j.offers:null;
     const i=offers.findIndex(o=>o.id===j.result.offer_id);
@@ -94,7 +111,11 @@ el('copy').addEventListener('click',async()=>{
 el('close-win').addEventListener('click',()=>el('win-dialog').close());
  el('close-voucher').addEventListener('click',()=>el('win-dialog').close());
 el('win-dialog').addEventListener('close',applyPendingOffers);
-request('/api/wheel').then(j=>{
+if(preview) {
+  const lead=JSON.parse(sessionStorage.getItem('sbarroPreviewLead')||'null');
+  if(!lead) location.replace('/');
+  else {offers=previewOffers;draw(offers);el('wheel-terms').textContent='Client preview only. Sample offer codes are not redeemable.';el('wa-note').textContent='This is a simulated preview. No message was sent.';el('spin').disabled=false;}
+} else request('/api/wheel').then(j=>{
   el('wheel-terms').textContent='Kindly redeem this offer by '+j.redeemDate+'.';
   offers=Array.isArray(j.offers)?j.offers:[];
   if(offers.length) draw(offers);

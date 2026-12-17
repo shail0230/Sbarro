@@ -37,6 +37,15 @@ async function busy(button,fn) {
   finally {button.disabled=false;button.innerHTML=html;}
 }
 let timer,until=0;
+const preview=window.SBARRO_PREVIEW_MODE===true;
+const previewOffers=[
+  {id:1,name:'Free Garlic Bread',description:'Enjoy a delicious garlic bread on us.',code:'PREVIEW-BREAD',redeem_date:'3 Jan 2027'},
+  {id:2,name:'20% Off',description:'Get 20% off your next Sbarro order.',code:'PREVIEW-20OFF',redeem_date:'3 Jan 2027'},
+  {id:3,name:'Free Beverage',description:'Enjoy a refreshing beverage on us.',code:'PREVIEW-DRINK',redeem_date:'3 Jan 2027'},
+  {id:4,name:'Buy One Get One',description:'Enjoy a BOGO offer on your next visit.',code:'PREVIEW-BOGO',redeem_date:'3 Jan 2027'},
+  {id:5,name:'Free Dessert',description:'Enjoy a sweet treat on us.',code:'PREVIEW-DESSERT',redeem_date:'3 Jan 2027'},
+  {id:6,name:'10% Off',description:'Get 10% off your next Sbarro order.',code:'PREVIEW-10OFF',redeem_date:'3 Jan 2027'}
+];
 function cooldown() {
   until=Date.now()+30000;
   clearInterval(timer);
@@ -53,6 +62,12 @@ $('lead-form').addEventListener('submit',e=>{
   const valid=fields.map(showError);
   if(valid.includes(false)) {$(fields[valid.indexOf(false)]).focus();return;}
   busy(e.submitter,async()=>{
+    if(preview) {
+      sessionStorage.setItem('sbarroPreviewLead',JSON.stringify({name:$('name').value.trim(),mobile:$('mobile').value,email:$('email').value.trim()}));
+      $('entry-panel').hidden=true;$('otp-panel').hidden=false;
+      $('otp-intro').textContent='Client preview: enter 123456 to continue. No message will be sent.';
+      $('otp').value='123456';cooldown();$('otp').focus();return;
+    }
     let response;
     response=await api('/api/otp/start',{name:$('name').value,mobile:$('mobile').value,email:$('email').value,source});
     if(response.used) {
@@ -70,11 +85,16 @@ $('lead-form').addEventListener('submit',e=>{
 $('otp').addEventListener('input',()=>{$('otp').value=$('otp').value.replace(/\D/g,'').slice(0,6);});
 $('otp-form').addEventListener('submit',e=>{
   e.preventDefault();busy(e.submitter,async()=>{
+    if(preview) {
+      if($('otp').value!=='123456') throw new Error('For this client preview, enter 123456.');
+      location.assign('/wheel');return;
+    }
     await api('/api/otp/verify',{code:$('otp').value});location.assign('/wheel');
   });
 });
 $('resend').addEventListener('click',async()=>{
   $('resend').disabled=true;$('network-error').textContent='';
+  if(preview) {cooldown();return;}
   try {await api('/api/otp/resend',{});cooldown();}
   catch(e){$('network-error').textContent=e.message;$('resend').disabled=false;}
 });
@@ -86,7 +106,7 @@ $('used-copy').addEventListener('click',async()=>{
   try {await navigator.clipboard.writeText($('used-code').textContent);$('used-copy').textContent='Copied';}
   catch {$('used-copy').textContent='Select the code to copy';}
 });
-api('/api/campaign').then(c=>{
+if(!preview) api('/api/campaign').then(c=>{
   if(c.status!=='active') {
     $('entry-panel').hidden=true;$('status-panel').hidden=false;
     $('status-title').textContent=c.status==='ended'?'Offer ended':'Coming soon';
