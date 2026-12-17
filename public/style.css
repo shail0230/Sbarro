@@ -75,3 +75,5 @@ body.customer-entry:after,body.customer-wheel:after{content:"";position:fixed;in
 .festive-art{position:fixed;inset:0;width:100vw;height:100vh;object-fit:fill;z-index:0;pointer-events:none;opacity:.95}.pizza-art-corner{position:fixed;right:-2vw;bottom:-4vh;width:min(58vw,880px);height:auto;z-index:0;pointer-events:none;filter:drop-shadow(0 8px 14px #36061188)}.festive-corner,.pizza-corner{display:none!important}
 @media(max-width:760px){.festive-art{height:100dvh}.pizza-art-corner{width:min(70vw,460px);right:-6vw;bottom:-2vh}}
 .festive-art img{display:block;width:100%;height:100%;object-fit:fill}.pizza-art-corner img{display:block;width:100%;height:auto}
+.customer-entry .form-card{width:min(100%,660px);padding:clamp(24px,4vw,38px)}.customer-entry .field input,.customer-entry .phone-wrap{height:68px}.customer-entry .field{margin-bottom:18px}
+@media(max-width:760px){.customer-entry .form-card{width:100%;padding:25px 20px}.customer-entry .field input,.customer-entry .phone-wrap{height:60px}}

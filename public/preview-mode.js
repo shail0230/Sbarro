@@ -1,1 +1,1 @@
-window.SBARRO_PREVIEW_MODE=false;
+window.SBARRO_PREVIEW_MODE=true;

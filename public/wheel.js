@@ -38,7 +38,7 @@ function draw(items) {
     else svg.append(node('path',{d:'M200 200 L'+p.join(' ')+' A196 196 0 '+(step>180?1:0)+' 1 '+q.join(' ')+' Z',fill:sliceColour,stroke:'#fffaf0','stroke-width':2}));
     const angle=a+step/2;
     const mobile=matchMedia('(max-width:760px)').matches;
-    const lines=wrapLabel(o.label||o.name,mobile?9:11);
+    const lines=wrapLabel(o.name,mobile?9:11);
     const fontSize=mobile?(lines.length>2?13:15):(lines.length>2?10:12);
     const lineHeight=fontSize*1.15;
     const label=node('text',{x:200,y:80,fill:sliceColour==='#fffaf0'?'#0b4b2e':'#fffaf0',stroke:sliceColour==='#fffaf0'?'none':'#302018','stroke-width':'.5','paint-order':'stroke','text-anchor':'middle','font-family':'Arial,sans-serif','font-weight':'700','font-size':fontSize,transform:'rotate('+(angle+90)+' 200 200)'});
@@ -87,7 +87,7 @@ el('spin').addEventListener('click',async()=>{
   try {
     if(preview) {
       const i=Math.floor(Math.random()*offers.length),offer=offers[i];
-      const result={offer_id:offer.id,name:offer.label||offer.name,description:offer.description,code:offer.code,redeem_date:offer.redeem_date};
+      const result={offer_id:offer.id,name:offer.name,description:offer.description,code:offer.code,redeem_date:offer.redeem_date};
       const angle=360-(i+.5)*360/offers.length;
       el('wheel-disc').style.transform='rotate('+(6*360+angle)+'deg)';
       await new Promise(resolve=>setTimeout(resolve,matchMedia('(prefers-reduced-motion: reduce)').matches?50:6100));
