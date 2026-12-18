@@ -1,7 +1,7 @@
 const el=id=>document.getElementById(id);
 const ns='http://www.w3.org/2000/svg';
 const preview=window.SBARRO_PREVIEW_MODE===true;
-let offers=[],spinning=false,pendingOffers=null;
+let offers=[],spinning=false,pendingOffers=null,wonCouponCode='';
 const previewOffers=[
   {id:1,name:'Flat 10% OFF on your Next order',description:'Flat 10% OFF on your next order. Can be redeemed immediately or on your next order.',label:'10% OFF',code:'XMAS10',redeem_date:'3 Jan 2027'},
   {id:2,name:'Flat 25% OFF on your Next order',description:'Flat 25% OFF on your next order.',label:'25% OFF',code:'XMAS25',redeem_date:'3 Jan 2027'},
@@ -67,7 +67,8 @@ function celebrate() {
   }
 }
 function showWin(r,confetti=true) {
-  el('win-name').textContent=r.name;el('win-description').textContent=r.description;
+  wonCouponCode=r.code;el('spin').textContent=wonCouponCode;el('spin').disabled=true;el('spin').classList.add('reward-result');
+  el('win-name').textContent=r.name;el('win-description').textContent='At Mall location only';
   el('win-code').textContent=r.code;el('win-terms').textContent='Spin The Wheel and win an offer. Campaign running on 24th & 25th December 2026. You can redeem your offer until 24th January 2027.';
   el('win-dialog').showModal();if(confetti) celebrate();
 }
@@ -80,7 +81,7 @@ function applyPendingOffers() {
   offers=pendingOffers;pendingOffers=null;
   if(!offers.length) {showEnded('All coupon codes have been claimed. Thank you for taking part.');return;}
   document.body.classList.remove('offer-ended');el('wheel-stage').hidden=false;
-  draw(offers);el('spin').disabled=true;el('spin').textContent='Offer revealed';
+  draw(offers);el('spin').disabled=true;el('spin').textContent=wonCouponCode||'SPIN THE WHEEL';
 }
 el('spin').addEventListener('click',async()=>{
   if(spinning) return;spinning=true;el('spin').disabled=true;el('spin').textContent='Spinning…';el('wheel-error').textContent='';
@@ -91,7 +92,7 @@ el('spin').addEventListener('click',async()=>{
       const angle=360-(i+.5)*360/offers.length;
       el('wheel-disc').style.transform='rotate('+(6*360+angle)+'deg)';
       await new Promise(resolve=>setTimeout(resolve,matchMedia('(prefers-reduced-motion: reduce)').matches?50:6100));
-      showWin(result);el('spin').textContent='Offer revealed';return;
+      showWin(result);return;
     }
     const j=await request('/api/spin','POST');
     pendingOffers=Array.isArray(j.offers)?j.offers:null;
@@ -101,20 +102,19 @@ el('spin').addEventListener('click',async()=>{
       el('wheel-disc').style.transform='rotate('+(6*360+angle)+'deg)';
       await new Promise(resolve=>setTimeout(resolve,matchMedia('(prefers-reduced-motion: reduce)').matches?50:6100));
     }
-    showWin(j.result);el('spin').textContent='Offer revealed';
+    showWin(j.result);
   } catch(e) {el('wheel-error').textContent=e.message;el('spin').disabled=false;el('spin').textContent='Spin the wheel';spinning=false;}
 });
 el('copy').addEventListener('click',async()=>{
   try {await navigator.clipboard.writeText(el('win-code').textContent);el('copy').textContent='Copied';}
   catch {el('copy').textContent='Select the code to copy';}
 });
-el('close-win').addEventListener('click',()=>el('win-dialog').close());
- el('close-voucher').addEventListener('click',()=>el('win-dialog').close());
+el('close-voucher').addEventListener('click',()=>el('win-dialog').close());
 el('win-dialog').addEventListener('close',applyPendingOffers);
 if(preview) {
   const lead=JSON.parse(sessionStorage.getItem('sbarroPreviewLead')||'null');
   if(!lead) location.replace('/');
-  else {offers=previewOffers;draw(offers);el('wheel-intro').textContent='Your Christmas treat awaits.';el('wa-note').textContent='Your offer is ready to enjoy.';el('spin').disabled=false;}
+  else {offers=previewOffers;draw(offers);el('wheel-intro').textContent='Your Christmas treat awaits.';el('spin').disabled=false;}
 } else request('/api/wheel').then(j=>{
   offers=Array.isArray(j.offers)?j.offers:[];
   if(offers.length) draw(offers);
