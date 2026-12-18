@@ -1,15 +1,7 @@
 const el=id=>document.getElementById(id);
 const ns='http://www.w3.org/2000/svg';
-const preview=window.SBARRO_PREVIEW_MODE===true;
 let offers=[],spinning=false,pendingOffers=null,wonCouponCode='';
-const previewOffers=[
-  {id:1,name:'Flat 10% OFF on your Next order',description:'Flat 10% OFF on your next order. Can be redeemed immediately or on your next order.',label:'10% OFF',code:'XMAS10',redeem_date:'3 Jan 2027'},
-  {id:2,name:'Flat 25% OFF on your Next order',description:'Flat 25% OFF on your next order.',label:'25% OFF',code:'XMAS25',redeem_date:'3 Jan 2027'},
-  {id:3,name:'Free Garlic Bread',description:'Free garlic bread. Can be redeemed immediately or on your next order.',label:'Garlic Bread',code:'BREADXMAS',redeem_date:'3 Jan 2027'},
-  {id:4,name:'Flat 50% OFF on your Next order',description:'Flat 50% OFF on your next order.',label:'50% OFF',code:'XMAS50',redeem_date:'3 Jan 2027'},
-  {id:5,name:'Free 12" NY Style Any Pizza',description:'Free any 12-inch NY Style pizza. Not applicable on Signature Stuffed Pizza.',label:'Free NY Pizza',code:'PIZZAXMAS',redeem_date:'3 Jan 2027'},
-  {id:6,name:'Get A Free Any Panino, Primo Melt or NY Style Any Slice',description:'Panino Primo Melt valid at Mall and Highstreet locations. NY Style Any Slice valid at Mall locations only.',label:'Free Melt / Slice',code:'PANINOXMAS',redeem_date:'3 Jan 2027'}
-];
+
 function node(tag,attrs,text) {
   const n=document.createElementNS(ns,tag);
   for(const [k,v] of Object.entries(attrs)) n.setAttribute(k,v);
@@ -86,14 +78,6 @@ function applyPendingOffers() {
 el('spin').addEventListener('click',async()=>{
   if(spinning) return;spinning=true;el('spin').disabled=true;el('spin').textContent='Spinning…';el('wheel-error').textContent='';
   try {
-    if(preview) {
-      const i=Math.floor(Math.random()*offers.length),offer=offers[i];
-      const result={offer_id:offer.id,name:offer.name,description:offer.description,code:offer.code,redeem_date:offer.redeem_date};
-      const angle=360-(i+.5)*360/offers.length;
-      el('wheel-disc').style.transform='rotate('+(6*360+angle)+'deg)';
-      await new Promise(resolve=>setTimeout(resolve,matchMedia('(prefers-reduced-motion: reduce)').matches?50:6100));
-      showWin(result);return;
-    }
     const j=await request('/api/spin','POST');
     pendingOffers=Array.isArray(j.offers)?j.offers:null;
     const i=offers.findIndex(o=>o.id===j.result.offer_id);
@@ -111,11 +95,7 @@ el('copy').addEventListener('click',async()=>{
 });
 el('close-voucher').addEventListener('click',()=>el('win-dialog').close());
 el('win-dialog').addEventListener('close',applyPendingOffers);
-if(preview) {
-  const lead=JSON.parse(sessionStorage.getItem('sbarroPreviewLead')||'null');
-  if(!lead) location.replace('/');
-  else {offers=previewOffers;draw(offers);el('wheel-intro').textContent='Your Christmas treat awaits.';el('spin').disabled=false;}
-} else request('/api/wheel').then(j=>{
+request('/api/wheel').then(j=>{
   offers=Array.isArray(j.offers)?j.offers:[];
   if(offers.length) draw(offers);
   if(j.result) {pendingOffers=offers;showWin(j.result,false);return;}

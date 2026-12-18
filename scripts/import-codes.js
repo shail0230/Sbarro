@@ -14,7 +14,7 @@ let bytes;
 try { bytes=fs.readFileSync(path.resolve(file)); }
 catch { console.error('Could not read the ZIP file.');db.close();process.exit(2); }
 let preview;
-try { preview=previewCodeArchive(bytes,path.basename(file)); }
+try { preview=previewCodeArchive(bytes,path.basename(file),{ignoreAvailableCodes:true}); }
 catch { console.error('Could not read the ZIP. It must contain valid CSV or Excel code files.');db.close();process.exit(2); }
 console.log(JSON.stringify({files:preview.files,...preview.summary,valid:preview.valid},null,2));
 if(!preview.valid) {

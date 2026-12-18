@@ -12,7 +12,7 @@ cp .env.example .env
 npm start
 ```
 
-On PowerShell use `Copy-Item .env.example .env` for the copy step. Open http://localhost:3000. The included local `.env` enables DEV mode, which simulates provider acceptance without printing OTPs or sending messages. Configure a real provider in a non-production test environment for a manual delivery journey; the automated suite uses an in-memory provider mock. A fresh DEV database seeds six illustrative offers and 10,000 test codes. Offer counts in real campaigns are read from the uploaded code pool, not configured as fixed counts. The security question answer is the sum shown on the entry form. Use `?src=ebill` for e-bill traffic and `?src=qr` for QR traffic.
+On PowerShell use `Copy-Item .env.example .env` for the copy step. Open http://localhost:3000. Set `DEV_MODE=true` only for isolated local development; it simulates provider acceptance and seeds six illustrative offers with 10,000 demo codes. For real OTP delivery, use `DEV_MODE=false`, configure Interakt and set a private `OTP_PEPPER`. Offer counts in real campaigns are read from the uploaded code pool, not configured as fixed counts. The security question answer is the sum shown on the entry form. Use `?src=ebill` for e-bill traffic and `?src=qr` for QR traffic.
 
 Visit `/admin` to manage the campaign. Generate a password hash with `npm run admin-hash -- "your long password"` and place the output in `ADMIN_PASSWORD_HASH` in `.env`, then restart. Use the original password to sign in. Avoid putting real passwords in shared shell histories.
 
@@ -58,29 +58,11 @@ For SMS OTP testing or an approved alternate channel, set `OTP_PROVIDER=twilio` 
 ## Deployment
 
 1. Install dependencies with `npm ci --omit=dev` on Node.js 24+.
-2. Set `NODE_ENV=production`, `DEV_MODE=false`, a strong random `OTP_PEPPER`, the admin hash and provider credentials in your secret manager. Never commit `.env`.
+2. Set `NODE_ENV=production`, `DEV_MODE=false`, a strong random `OTP_PEPPER`, the admin hash, Interakt API key and approved template names in your secret manager. Never commit `.env`.
 3. Mount a persistent writable volume for `DB_PATH` and the private code archive folder. Run one application instance for the background message worker. SQLite `BEGIN IMMEDIATE` transactions protect code allocation during simultaneous requests.
 4. Terminate HTTPS at a reverse proxy and configure `TRUST_PROXY` appropriately. Restrict admin access at the network edge and use the same origin for the customer pages and API.
 5. Start with `npm start`, configure the campaign in admin and preview the real POS ZIP. Confirm import only after the preview reports the expected complete 10,000-code pool. Test real WhatsApp templates and delivery on the live domain.
 6. While the server is running, it writes a protected SQLite snapshot daily at midnight IST under `data/backups` by default. `npm run backup` creates an additional on-demand snapshot; set `BACKUP_DIR` for a separate protected volume. Keep both the database backup and `private/pos-code-archives` on restricted storage, test restoration, and monitor failed messages.
-
-### Deploy the website on Netlify
-
-The easiest supported Netlify setup uses Netlify for the web pages and a persistent Node.js host for the Express backend. This app stores issued coupons, participant history, OTP state and sessions in SQLite, retains private POS ZIP archives, and runs a message worker. Those files and jobs cannot live safely on Netlify's temporary instance disk. Netlify's own server documentation says local disk is cleared when an instance stops and recommends a durable database or blob store for persistent data. A full Netlify-only deployment would require migrating SQLite to a managed relational database and moving the archive and background-job storage.
-
-1. Deploy the Express app on a Node.js 24 host that provides a persistent writable volume. Set `NODE_ENV=production`, `DEV_MODE=false`, `TRUST_PROXY=true`, `DB_PATH`, `BACKUP_DIR`, `CODE_ARCHIVE_DIR`, `OTP_PEPPER`, `ADMIN_PASSWORD_HASH`, and the real messaging provider secrets there. Keep the database, backups and POS archive paths on the persistent volume.
-2. Add the public Netlify site origin to the backend's `ALLOWED_ORIGINS`, for example `https://your-site.netlify.app` (no trailing slash). This lets the backend accept the browser requests forwarded by Netlify.
-3. Connect this repository to Netlify. The included `netlify.toml` sets Node.js 24, runs `npm run netlify:build`, and publishes `netlify-dist`. In Netlify's build environment variables, set `BACKEND_URL` to the backend's HTTPS origin, such as `https://sbarro-api.example.com`, then deploy. The build copies the customer and admin pages and writes same-origin proxy rules for `/api/*` and `/wheel`; `/admin` opens the static admin page. Customer and admin browser requests keep using the Netlify domain, including their session cookies.
-4. For a manual Netlify Drop upload from PowerShell, prepare the publish folder locally:
-
-   ```powershell
-   $env:BACKEND_URL = "https://sbarro-api.example.com"
-   npm run netlify:build
-   ```
-
-   Upload the generated `netlify-dist` folder. If `BACKEND_URL` is omitted, the build still succeeds as a static preview, but OTP, spins, admin data, and all API features remain unavailable. Add the real backend URL in Netlify's environment variables and redeploy to activate the app. An invalid or insecure public URL still stops the build.
-
-Keep all OTP, admin, database and messaging secrets on the backend host. `BACKEND_URL` is a public build setting, not a secret. After deploying, verify registration, OTP verification, wheel spin, admin sign-in, code import and exports through the Netlify domain.
 
 ## Security and operational notes
 
@@ -88,8 +70,10 @@ OTP values are generated on the server, stored as HMAC hashes and expire after f
 
 Each mobile has a unique participant row. The code table retains every code: `available` rows are in the live odds and wheel pool; `issued` rows retain participant and timestamp history and are never returned to another winner. Each spin assigns one code and updates the participant in a single immediate SQLite transaction. Refreshes and concurrent spin requests return the same existing result. The wheel page requires a verified session. Following the brief, an already-used number can retrieve its coupon without another OTP after the security question. This permits anyone who knows a participating number to see its coupon. If coupons are sensitive, require OTP verification for recovery before launch.
 
-The database contains personal information. Restrict access, encrypt backups and define a retention policy. OTP values are not written to application logs; automated test delivery is captured only in memory. Configure production monitoring and provider delivery callbacks as needed.
+The database contains personal information. Restrict access, encrypt backups and define a retention policy. OTP values are not written to application logs. Configure production monitoring and provider delivery callbacks as needed.
 
-## Tests
+## Interakt OTP handover
 
-Run `npm test` for API, OTP, admin import/export, weighted concurrency, IST boundary and rate-limit tests. Run `npm run test:browser` for Playwright customer journeys in Chromium, Firefox and WebKit across desktop, mobile and tablet viewports. Run `npm run backup` to create a timestamped database snapshot.
+The customer entry page calls `/api/otp/start`, `/api/otp/resend` and `/api/otp/verify`. The server generates six-digit OTPs, stores only an HMAC hash, enforces expiry and retry limits, and sends them through Interakt when `DEV_MODE=false` and `OTP_PROVIDER=interakt`.
+
+Set `INTERAKT_API_KEY`, `INTERAKT_OTP_TEMPLATE`, `INTERAKT_COUPON_TEMPLATE`, `INTERAKT_LANGUAGE` and a strong `OTP_PEPPER` in the deployment environment. The OTP template must accept the code as its first body value and copy-code button value. The coupon template receives two body values in order: offer name, then coupon code. Confirm its variable count, order, language and button configuration in the Interakt account before the first live message. No OTP or credential is embedded in the UI.

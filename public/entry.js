@@ -37,7 +37,6 @@ async function busy(button,fn) {
   finally {button.disabled=false;button.innerHTML=html;}
 }
 let timer,until=0;
-const preview=window.SBARRO_PREVIEW_MODE===true;
 function cooldown() {
   until=Date.now()+30000;
   clearInterval(timer);
@@ -54,12 +53,6 @@ $('lead-form').addEventListener('submit',e=>{
   const valid=fields.map(showError);
   if(valid.includes(false)) {$(fields[valid.indexOf(false)]).focus();return;}
   busy(e.submitter,async()=>{
-    if(preview) {
-      sessionStorage.setItem('sbarroPreviewLead',JSON.stringify({name:$('name').value.trim(),mobile:$('mobile').value,email:$('email').value.trim()}));
-      $('entry-panel').hidden=true;$('otp-panel').hidden=false;
-      $('otp-intro').textContent='Enter the 6-digit verification code for +91 '+$('mobile').value+'.';
-      $('otp').value='123456';cooldown();$('otp').focus();return;
-    }
     let response;
     response=await api('/api/otp/start',{name:$('name').value,mobile:$('mobile').value,email:$('email').value,source});
     if(response.used) {
@@ -77,16 +70,11 @@ $('lead-form').addEventListener('submit',e=>{
 $('otp').addEventListener('input',()=>{$('otp').value=$('otp').value.replace(/\D/g,'').slice(0,6);});
 $('otp-form').addEventListener('submit',e=>{
   e.preventDefault();busy(e.submitter,async()=>{
-    if(preview) {
-      if($('otp').value!=='123456') throw new Error('Please enter a valid 6-digit code.');
-      location.assign('/wheel');return;
-    }
     await api('/api/otp/verify',{code:$('otp').value});location.assign('/wheel');
   });
 });
 $('resend').addEventListener('click',async()=>{
   $('resend').disabled=true;$('network-error').textContent='';
-  if(preview) {cooldown();return;}
   try {await api('/api/otp/resend',{});cooldown();}
   catch(e){$('network-error').textContent=e.message;$('resend').disabled=false;}
 });
@@ -98,10 +86,10 @@ $('used-copy').addEventListener('click',async()=>{
   try {await navigator.clipboard.writeText($('used-code').textContent);$('used-copy').textContent='Copied';}
   catch {$('used-copy').textContent='Select the code to copy';}
 });
-if(!preview) api('/api/campaign').then(c=>{
-  if(c.status!=='active') {
+api('/api/campaign').then(c=>{
+  if(c.status==='ended') {
     $('entry-panel').hidden=true;$('status-panel').hidden=false;
-    $('status-title').textContent=c.status==='ended'?'Offer ended':'Coming soon';
-    $('status-text').textContent=c.status==='ended'?'This offer has ended. Thank you for your interest.':'This offer starts on '+(c.startDate || 'the campaign start date')+'.';
+    $('status-title').textContent='Offer ended';
+    $('status-text').textContent='This offer has ended. Thank you for your interest.';
   }
 }).catch(e=>{$('network-error').textContent=e.message;});

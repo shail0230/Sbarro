@@ -1,1 +1,0 @@
-window.SBARRO_PREVIEW_MODE=true;

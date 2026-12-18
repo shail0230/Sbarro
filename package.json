@@ -7,11 +7,7 @@
     "dev": "node --watch server.js",
     "admin-hash": "node scripts/admin-hash.js",
     "backup": "node scripts/backup.js",
-    "import-codes": "node scripts/import-codes.js",
-    "netlify:build": "node scripts/netlify-build.js",
-    "test": "node --test --test-timeout=180000 test/*.test.js",
-    "test:browser": "node scripts/run-browser-tests.js",
-    "test:load": "node --test test/load.test.js"
+    "import-codes": "node scripts/import-codes.js"
   },
   "keywords": [],
   "author": "",
@@ -25,9 +21,5 @@
     "express-rate-limit": "^8.7.6",
     "fflate": "^0.8.4",
     "helmet": "^9.0.0"
-  },
-  "devDependencies": {
-    "@playwright/test": "^1.66.0",
-    "selfsigned": "^5.5.0"
   }
 }

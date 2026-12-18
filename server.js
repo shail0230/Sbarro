@@ -11,13 +11,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { zipSync, strToU8 } = require('fflate');
 const { previewCodeArchive, REQUIRED_TOTAL } = require('./lib/code-import');
-const testMode = process.env.NODE_ENV === 'test';
-let clockOverride = null;
-let mockFailures = 0;
-const mockMessages = [];
-const nowMs = () => clockOverride ?? Date.now();
+const nowMs = () => Date.now();
 function createOtpCode() {
-  const configured = testMode ? process.env.TEST_OTP_CODE : dev ? process.env.DEV_PREVIEW_OTP_CODE : '';
+  const configured = dev ? process.env.DEV_OTP_CODE : '';
   return /^\d{6}$/.test(configured || '') ? configured : String(crypto.randomInt(100000,1000000));
 }
 
@@ -155,11 +151,6 @@ function validLead(b) {
   return {name,mobile,email,source:b.source==='ebill'?'ebill':'qr'};
 }
 async function sendMessage(mobile,type,values) {
-  if(testMode) {
-    mockMessages.push({mobile,type,values:[...values],at:nowMs()});
-    if(mockFailures>0) { mockFailures--; throw new Error('Mock provider failure'); }
-    return 'mock-'+token().slice(0,12);
-  }
   if(dev) { return 'dev-'+token().slice(0,12); }
   const provider=process.env.OTP_PROVIDER || 'interakt';
   if(provider==='twilio' && type==='otp') {
@@ -181,7 +172,13 @@ async function sendMessage(mobile,type,values) {
       ...(type==='otp'?{buttonValues:{'0':[values[0]]}}:{})
     }})
   });
-  const j=await r.json(); if(!r.ok) throw new Error('Interakt '+r.status); return j.id || j.messageId || 'accepted';
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok) {
+    let detail=JSON.stringify(j);
+    for(const value of [mobile,...values]) if(value) detail=detail.replaceAll(String(value),'[redacted]');
+    throw new Error('Interakt '+r.status+(detail&&detail!=='{}'?': '+detail.slice(0,300):''));
+  }
+  return j.id || j.messageId || 'accepted';
 }
 function logMessage(mobile,type,payload,status,error,providerId) {
   run('INSERT INTO message_log(mobile,type,payload,status,error,provider_id,created_at) VALUES (?,?,?,?,?,?,?)',mobile,type,payload,status,error||null,providerId||null,nowMs());
@@ -287,7 +284,7 @@ function issueCoupon(p,offer,code,redeem) {
   if(!changed.changes) return {error:'This offer just ran out. Please spin again for an available reward.'};
   run('UPDATE participants SET offer_id=?,code_id=?,spun_at=? WHERE id=?',offer.id,code.id,now,p.id);
   run('INSERT INTO message_log(mobile,type,payload,status,next_at,created_at) VALUES (?,?,?,\'pending\',?,?)',
-    p.mobile,'coupon',JSON.stringify([p.name,offer.name,code.code,redeem]),now,now);
+    p.mobile,'coupon',JSON.stringify([offer.name,code.code]),now,now);
   return {result:{code:code.code,name:offer.name,description:offer.description,offer_id:offer.id,redeem_date:redeem},offerId:offer.id};
 }
 function spinInsideTransaction(participantId) {
@@ -328,7 +325,7 @@ function simulateSpinsForTest(participantIds) {
       if(!code)throw new Error('Test offer pool exhausted early.');
       const now=nowMs(),updated=setCode.run(p.id,now,code.id);
       if(!updated.changes)throw new Error('Test code was no longer available.');
-      setParticipant.run(offer.id,code.id,now,p.id);addMessage.run(p.mobile,'coupon',JSON.stringify([p.name,offer.name,code.code,state.settings.redeem_date]),now,now);
+      setParticipant.run(offer.id,code.id,now,p.id);addMessage.run(p.mobile,'coupon',JSON.stringify([offer.name,code.code]),now,now);
       p.code_id=code.id;offer.remaining--;
       results.push({result:{code:code.code,name:offer.name,description:offer.description,offer_id:offer.id,redeem_date:state.settings.redeem_date},offerId:offer.id});
     }
@@ -338,6 +335,8 @@ function simulateSpinsForTest(participantIds) {
 app.post('/api/spin',session,(req,res)=>{
   const out=allocateSpin(req.participant.id);
   if(out.error) return fail(res,409,out.error);
+  // Start coupon delivery as soon as the spin transaction commits; the periodic worker remains a fallback.
+  setImmediate(()=>processMessages().catch(console.error));
   res.json({...out,offers:availableOffers().map(({weight,remaining,...offer})=>offer)});
 });
 let sending=false;
@@ -356,7 +355,7 @@ async function processMessages() {
     }
   } finally { sending=false; }
 }
-if(!testMode) setInterval(()=>processMessages().catch(console.error),5000).unref();
+setInterval(()=>processMessages().catch(console.error),5000).unref();
 const adminLimit=rateLimit({windowMs:900000,limit:15,standardHeaders:'draft-7',legacyHeaders:false});
 function passwordMatches(password,stored) {
   if(typeof password!=='string' || !stored) return false;
@@ -437,8 +436,8 @@ app.get('/api/admin/export',admin,(req,res)=>{
 app.post('/api/admin/coupons/:id/resend',admin,async(req,res)=>{
   const p=get('SELECT p.*,o.name offer,c.code,s.redeem_date FROM codes c JOIN participants p ON p.id=c.participant_id JOIN offers o ON o.id=c.offer_id CROSS JOIN settings s WHERE c.id=? AND c.status=\'issued\'',Number(req.params.id));
   if(!p)return fail(res,404,'Issued coupon not found.');
-  try{const providerId=await sendMessage(p.mobile,'coupon',[p.name,p.offer,p.code,p.redeem_date]);logMessage(p.mobile,'coupon',JSON.stringify([p.name,p.offer,p.code,p.redeem_date]),'accepted',null,providerId);res.json({ok:true});}
-  catch{logMessage(p.mobile,'coupon',JSON.stringify([p.name,p.offer,p.code,p.redeem_date]),'failed','Provider delivery failed');fail(res,502,'Coupon resend failed. Check the message log and try again.');}
+  try{const values=[p.offer,p.code];const providerId=await sendMessage(p.mobile,'coupon',values);logMessage(p.mobile,'coupon',JSON.stringify(values),'accepted',null,providerId);res.json({ok:true});}
+  catch(e){const values=[p.offer,p.code];logMessage(p.mobile,'coupon',JSON.stringify(values),'failed',e.message);fail(res,502,'Coupon resend failed. Check the message log and try again.');}
 });
 app.get('/api/admin/dashboard',admin,(req,res)=>{
   const mode=get('SELECT odds_mode FROM settings WHERE id=1')?.odds_mode||'proportional';
@@ -643,18 +642,7 @@ function scheduleDailyBackup() {
 }
 if(require.main===module) {
   app.listen(port,()=>console.log('Sbarro campaign listening on http://localhost:'+port));
-  if(process.env.NODE_ENV!=='test') {
-    try { ensureRecentDatabaseBackup(); } catch { console.error('Initial database backup failed.'); }
-    scheduleDailyBackup();
-  }
+  try { ensureRecentDatabaseBackup(); } catch { console.error('Initial database backup failed.'); }
+  scheduleDailyBackup();
 }
-const testHooks=testMode?{
-  setNow(value){clockOverride=value;},
-  failNextMessages(count=1){mockFailures=count;},
-  messages:mockMessages,
-  spinForParticipant:allocateSpin,
-  simulateSpinsForTest,
-  previewCodeArchive(bytes,filename){return previewCurrentArchive(bytes,filename);},
-  async processMessages(){await processMessages();}
-}:undefined;
-module.exports={app,db,previewCodeArchive:previewCurrentArchive,commitCodeImport,...(testHooks?{testHooks}:{})};
+module.exports={app,db,previewCodeArchive:previewCurrentArchive,commitCodeImport};
